@@ -10,7 +10,7 @@ import { useCartAvailability } from './useCartAvailability';
 export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const roast = parseRoast(searchParams.get('roast'));
-  const { available } = useCartAvailability();
+  const { status } = useCartAvailability();
 
   const visible = roast ? products.filter((p) => p.roast === roast) : products;
 
@@ -26,11 +26,15 @@ export default function CatalogPage() {
       <p className="mb-6 text-stone-600">
         Single origins and blends, roasted to order.
       </p>
-      {!available && <CartUnavailableNotice />}
+      {status === 'unavailable' && <CartUnavailableNotice />}
       <RoastFilter value={roast} onChange={changeRoast} />
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((product) => (
-          <ProductCard key={product.id} product={product} canAdd={available} />
+          <ProductCard
+            key={product.id}
+            product={product}
+            canAdd={status === 'available'}
+          />
         ))}
       </div>
     </section>

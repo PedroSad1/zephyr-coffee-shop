@@ -9,7 +9,7 @@ import { useCartAvailability } from './useCartAvailability';
 export default function ProductPage() {
   const { id = '' } = useParams();
   const product = findProduct(id);
-  const { available } = useCartAvailability();
+  const { status } = useCartAvailability();
 
   if (!product) {
     return (
@@ -53,10 +53,13 @@ export default function ProductPage() {
             </li>
           ))}
         </ul>
-        {!available && <CartUnavailableNotice />}
+        {status === 'unavailable' && <CartUnavailableNotice />}
         <div className="flex items-center gap-4">
           <Price cents={product.priceCents} className="text-2xl" />
-          <AddToCartButton product={product} disabled={!available} />
+          <AddToCartButton
+            product={product}
+            disabled={status !== 'available'}
+          />
         </div>
       </div>
     </article>

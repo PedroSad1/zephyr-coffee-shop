@@ -1,6 +1,6 @@
-import { subscribe, type CartEventMap } from '@coffee/contracts';
+import { emit, subscribe, type CartEventMap } from '@coffee/contracts';
 import { products } from '@coffee/data';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ProductPage from './ProductPage';
@@ -35,6 +35,7 @@ describe('ProductPage', () => {
     const added: CartEventMap['cart:add'][] = [];
     const stop = subscribe('cart:add', (d) => added.push(d));
     renderAt(`/product/${product.id}`);
+    act(() => emit('cart:updated', { itemCount: 0, totalCents: 0 }));
 
     await userEvent.click(screen.getByRole('button', { name: /add to cart/i }));
 
