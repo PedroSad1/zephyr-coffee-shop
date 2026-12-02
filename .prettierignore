@@ -1,8 +1,14 @@
-# Add files here to ignore them from prettier formatting
-/dist
+# Build output and caches
+**/dist
+**/test-output
 /coverage
 /.nx/cache
 /.nx/workspace-data
-.nx/self-healingpnpm-lock.yaml
-**/dist
-**/test-output
+/.nx/self-healing
+apps/shell-e2e/playwright-report
+apps/shell-e2e/test-results
+
+# Generated or vendored
+/pnpm-lock.yaml
+/.agents
+/docs/superpowers
