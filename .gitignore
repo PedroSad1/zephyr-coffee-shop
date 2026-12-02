@@ -62,3 +62,6 @@ test-results
 .env.*
 .claude/
 @mf-types
+
+# Module Federation runtime diagnostics (contain local paths)
+.mf/
