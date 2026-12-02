@@ -18,8 +18,11 @@ in the shell's `package.json` under `zephyr:dependencies`.
 ## Consequences
 
 - No production URL appears in the source code.
-- Each build of each app becomes an immutable Zephyr version with its own URL; tags and
-  environments choose which version is live, so promotion and rollback need no rebuild.
+- Each build of each app becomes an immutable Zephyr version with its own URL.
+- A shell build **pins** the remote versions it resolved (recorded in its
+  `zephyr-manifest.json`). Serving a new remote version without rebuilding the shell is
+  done through a Zephyr environment, which is also how rollback works. With the `*`
+  selector, rebuilding the shell always picks up the newest remotes.
 - Local development works without Zephyr (`pnpm nx serve shell`).
 - Builds that should not upload (pull requests) set `ZE_DISABLED=true`.
 
