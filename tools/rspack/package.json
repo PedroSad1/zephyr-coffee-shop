@@ -5,5 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./create-app-config.ts"
+  },
+  "peerDependencies": {
+    "zephyr-rspack-plugin": "^1.9.0"
   }
 }

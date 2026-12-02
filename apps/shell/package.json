@@ -26,5 +26,9 @@
     "react-refresh": "~0.14.0",
     "typescript": "~6.0.3",
     "@coffee/rspack-config": "workspace:*"
+  },
+  "zephyr:dependencies": {
+    "catalog": "catalog@latest",
+    "cart": "cart@latest"
   }
 }
