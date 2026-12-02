@@ -4,6 +4,7 @@ import { defineConfig, type RspackOptions } from '@rspack/cli';
 import { rspack } from '@rspack/core';
 import { ReactRefreshRspackPlugin } from '@rspack/plugin-react-refresh';
 import * as path from 'node:path';
+import { withZephyr } from 'zephyr-rspack-plugin';
 
 type ModuleFederationOptions = ConstructorParameters<
   typeof ModuleFederationPlugin
@@ -47,11 +48,11 @@ export function createAppConfig({
   exposes,
   remotes,
 }: AppConfigOptions) {
-  return defineConfig((_env, argv): RspackOptions => {
+  return defineConfig(async (_env, argv): Promise<RspackOptions> => {
     const isDev = argv.mode !== 'production';
     const isRemote = exposes !== undefined;
 
-    return {
+    const options: RspackOptions = {
       context: appDir,
       entry: { main: './src/index.ts' },
       output: {
@@ -136,5 +137,11 @@ export function createAppConfig({
         new NxReadySignalPlugin(),
       ].filter(Boolean),
     };
+
+    // Production builds are uploaded to Zephyr Cloud, which versions the app and
+    // rewrites remote references to the deployed versions. Dev servers never upload,
+    // and ZE_DISABLED=true opts out (pull-request CI only verifies the build).
+    const deployToZephyr = !isDev && process.env['ZE_DISABLED'] !== 'true';
+    return deployToZephyr ? withZephyr()(options) : options;
   });
 }
