@@ -19,7 +19,9 @@ recommends, through one shared config (`tools/rspack`).
 
 - `nx affected` builds, tests and deploys only what a change touches, so CI mirrors
   "each team ships its own app".
-- The dependency graph orders builds (remotes before the host) for the first deploy.
+- The host has no build-time dependency on the remotes (they are runtime imports), so
+  the graph does not order them: the deploy job builds affected remotes first and the
+  shell second, so the shell resolves the versions uploaded in the same run.
 - Shared code changes are visible in one PR, while runtime coupling stays limited to
   the event contract.
 - One more tool to learn; Nx 24 replaced the `host`/`remote` generators with

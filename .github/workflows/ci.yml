@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# Superseded pull-request runs are cancelled; runs on main never are, so a deploy is
+# never interrupted halfway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -67,3 +69,43 @@ jobs:
           name: playwright-report
           path: apps/shell-e2e/playwright-report
           retention-days: 7
+
+  # Every merge to main deploys only the apps it affected, and only after every check
+  # above passed. Each build becomes a new immutable Zephyr version; which version is
+  # live is decided by Zephyr environments.
+  deploy:
+    name: Deploy affected apps to Zephyr
+    needs: [checks, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-main
+      cancel-in-progress: false
+    env:
+      ZE_CI_TOKEN: ${{ secrets.ZEPHYR_CI_TOKEN }}
+      ZE_FAIL_BUILD: 'true'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: nrwl/nx-set-shas@v4
+
+      # Remotes first: the shell resolves `cart@*` / `catalog@*` when it is built, so
+      # it must see the versions uploaded by this same run. The shell has no build-time
+      # edge to the remotes in the Nx graph, so the order is explicit here. A change to
+      # one remote uploads only that remote; the second step is then a no-op.
+      - name: Deploy affected remotes
+        run: pnpm nx affected -t build --exclude=shell
+
+      - name: Deploy the shell if affected
+        run: pnpm nx affected -t build --exclude=catalog,cart

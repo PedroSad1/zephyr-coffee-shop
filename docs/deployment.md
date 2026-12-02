@@ -54,10 +54,17 @@ Each build prints the URL of the new version. The shell's URL is the shop.
 
 ## Continuous deployment
 
-| Workflow                                        | When               | What                                                                                         |
-| ----------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
-| [`ci.yml`](../.github/workflows/ci.yml)         | pull request, main | format check; `nx affected -t lint typecheck test build` with `ZE_DISABLED=true`; Playwright |
-| [`deploy.yml`](../.github/workflows/deploy.yml) | push to main       | `nx affected -t build` with `ZE_CI_TOKEN` → uploads affected apps                            |
+Everything runs in one workflow, [`ci.yml`](../.github/workflows/ci.yml):
+
+| Job      | When                          | What                                                                                          |
+| -------- | ----------------------------- | --------------------------------------------------------------------------------------------- |
+| `checks` | pull request, push to main    | Prettier; `nx affected -t lint typecheck test build` with `ZE_DISABLED=true` (no upload)      |
+| `e2e`    | pull request, push to main    | Playwright suite against the dev servers                                                      |
+| `deploy` | push to main, after both pass | `nx affected -t build` with `ZE_CI_TOKEN`: affected remotes first, then the shell if affected |
+
+A red check or e2e run on `main` therefore never uploads a version. Remotes are deployed
+before the shell because the shell resolves `cart@*` / `catalog@*` while it builds; the
+Nx graph has no build-time edge between them, so the order is written in the job.
 
 Set up the token once:
 
@@ -102,12 +109,12 @@ shell. Timeouts are longer in this mode because remotes come over the network.
 
 ## Troubleshooting
 
-| Symptom                                  | Cause and fix                                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ZE10014` / `ZE10015`                    | No git repository or no `origin` remote. Commit and add the GitHub remote.                                                     |
-| `ZE10019` while creating an application  | Transient on first upload of a new app. Run the build again.                                                                   |
-| `ZE40001` resolving `catalog@latest`     | `latest` is not a built-in tag. Use `*`, or create a tag with that name in the dashboard.                                      |
-| Build succeeds but nothing uploads       | `ZE_DISABLED=true` is set, or the build ran in development mode.                                                               |
-| CI deploy fails with an auth error       | `ZEPHYR_CI_TOKEN` is missing or expired; create a new token and update the secret.                                             |
-| Whole page blank when one remote is down | Fixed: Module Federation uses `shareStrategy: 'loaded-first'`, so remotes load on first use and fail inside an error boundary. |
-| Shell shows an old remote                | Expected: shell builds pin remote versions. Rebuild the shell or move the environment's dependency.                            |
+| Symptom                                  | Cause and fix                                                                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ZE10014` / `ZE10015`                    | No git repository or no `origin` remote. Commit and add the GitHub remote.                                                                                                           |
+| `ZE10019` while creating an application  | Transient on first upload of a new app. Run the build again.                                                                                                                         |
+| `ZE40001` resolving `catalog@latest`     | `latest` is not a built-in tag. Use `*`, or create a tag with that name in the dashboard.                                                                                            |
+| Build succeeds but nothing uploads       | `ZE_DISABLED=true` is set, or the build ran in development mode. Build caching is off in `nx.json` because every production build is a deploy, so a cache hit cannot skip an upload. |
+| CI deploy fails with an auth error       | `ZEPHYR_CI_TOKEN` is missing or expired; create a new token and update the secret.                                                                                                   |
+| Whole page blank when one remote is down | Fixed: Module Federation uses `shareStrategy: 'loaded-first'`, so remotes load on first use and fail inside an error boundary.                                                       |
+| Shell shows an old remote                | Expected: shell builds pin remote versions. Rebuild the shell or move the environment's dependency.                                                                                  |
