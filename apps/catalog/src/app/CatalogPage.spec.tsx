@@ -28,6 +28,13 @@ function renderAt(url = '/') {
 }
 
 const cards = () => screen.getAllByRole('article');
+const addButtons = () =>
+  screen.getAllByRole('button', { name: /add to cart/i });
+
+/** Plays the cart runtime answering the catalog's sync request. */
+function cartAnswers() {
+  act(() => emit('cart:updated', { itemCount: 0, totalCents: 0 }));
+}
 
 describe('CatalogPage', () => {
   it('lists every product', () => {
@@ -61,6 +68,7 @@ describe('CatalogPage', () => {
     const added: CartEventMap['cart:add'][] = [];
     const stop = subscribe('cart:add', (d) => added.push(d));
     renderAt();
+    cartAnswers();
     const first = products[0];
     if (!first) throw new Error('catalog is empty');
 
@@ -96,6 +104,16 @@ describe('CatalogPage', () => {
 });
 
 describe('cart availability handshake', () => {
+  it('keeps adding disabled until the cart answers, so no click is lost while it loads', () => {
+    renderAt();
+    for (const button of addButtons()) expect(button).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    cartAnswers();
+
+    for (const button of addButtons()) expect(button).toBeEnabled();
+  });
+
   it('asks for the cart state on mount, so a late-mounted catalog still learns availability', () => {
     const requests = vi.fn();
     const stop = subscribe('cart:sync-request', requests);
