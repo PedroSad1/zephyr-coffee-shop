@@ -18,6 +18,7 @@
     "@nx/react": "24.1.0",
     "@nx/rspack": "24.1.0",
     "@nx/vitest": "24.1.0",
+    "@playwright/test": "1.65.2",
     "@rspack/cli": "^2.0.3",
     "@rspack/core": "^2.0.3",
     "@rspack/dev-server": "2.0.1",
