@@ -1,6 +1,7 @@
 packages:
   - 'apps/*'
   - 'libs/**'
+  - 'tools/*'
 allowBuilds:
   '@parcel/watcher': true
   '@swc/core': true

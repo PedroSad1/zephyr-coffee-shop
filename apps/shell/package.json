@@ -2,6 +2,7 @@
   "name": "shell",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "rspack serve --mode=development",
     "build": "rspack build --mode=production"
@@ -10,7 +11,10 @@
     "@module-federation/enhanced": "^2.4.0",
     "@module-federation/runtime": "^2.4.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "@coffee/contracts": "workspace:*",
+    "@coffee/ui": "workspace:*",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@nx/rspack": "24.1.0",
@@ -21,6 +25,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "react-refresh": "~0.14.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "@coffee/rspack-config": "workspace:*"
   }
 }
