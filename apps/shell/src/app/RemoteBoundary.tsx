@@ -1,4 +1,5 @@
 import { Button } from '@coffee/ui';
+import { RemoteAttemptContext } from './remote-attempt';
 import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react';
 
 interface RemoteBoundaryProps {
@@ -66,16 +67,20 @@ export class RemoteBoundary extends Component<
     }
 
     return (
-      <Suspense
-        key={attempt}
-        fallback={
-          silent ? null : (
-            <p className="py-12 text-center text-stone-500">Loading {name}…</p>
-          )
-        }
-      >
-        {children}
-      </Suspense>
+      <RemoteAttemptContext.Provider value={attempt}>
+        <Suspense
+          key={attempt}
+          fallback={
+            silent ? null : (
+              <p className="py-12 text-center text-stone-500">
+                Loading {name}…
+              </p>
+            )
+          }
+        >
+          {children}
+        </Suspense>
+      </RemoteAttemptContext.Provider>
     );
   }
 }

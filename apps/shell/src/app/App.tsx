@@ -28,11 +28,16 @@ export function App({ remotes }: AppProps) {
       </RemoteBoundary>
       <Header />
       <main className="mx-auto max-w-6xl px-4 py-8">
+        {/*
+          Each route's boundary has its own key: route elements share the same component
+          types, so without keys React would reuse the previous route's RemoteSlot (and
+          its already-loaded remote) when navigating.
+        */}
         <Routes>
           <Route
             path="/"
             element={
-              <RemoteBoundary name="Catalog">
+              <RemoteBoundary key="catalog-page" name="Catalog">
                 <RemoteSlot load={remotes.CatalogPage} />
               </RemoteBoundary>
             }
@@ -40,7 +45,7 @@ export function App({ remotes }: AppProps) {
           <Route
             path="/product/:id"
             element={
-              <RemoteBoundary name="Catalog">
+              <RemoteBoundary key="product-page" name="Catalog">
                 <RemoteSlot load={remotes.ProductPage} />
               </RemoteBoundary>
             }
@@ -48,7 +53,7 @@ export function App({ remotes }: AppProps) {
           <Route
             path="/cart"
             element={
-              <RemoteBoundary name="Cart">
+              <RemoteBoundary key="cart-page" name="Cart">
                 <RemoteSlot load={remotes.CartPage} />
               </RemoteBoundary>
             }
