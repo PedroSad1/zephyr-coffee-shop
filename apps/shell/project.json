@@ -13,7 +13,13 @@
       },
       "readyWhen": {
         "signal": true
-      }
+      },
+      "dependsOn": [
+        {
+          "projects": ["catalog", "cart"],
+          "target": "serve"
+        }
+      ]
     },
     "build": {
       "executor": "nx:run-commands",

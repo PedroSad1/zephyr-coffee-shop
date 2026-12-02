@@ -60,3 +60,5 @@ test-results
 .superpowers
 .env
 .env.*
+.claude/
+@mf-types

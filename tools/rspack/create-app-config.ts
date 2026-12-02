@@ -111,6 +111,9 @@ export function createAppConfig({
           ...(isRemote ? { filename: 'remoteEntry.js', exposes } : {}),
           ...(remotes ? { remotes } : {}),
           shared: SHARED,
+          // Remote types are declared by hand in the shell (src/remotes.d.ts); the
+          // generated-types workflow would need every remote served before typecheck.
+          dts: false,
         }),
         new NxReadySignalPlugin(),
       ].filter(Boolean),
