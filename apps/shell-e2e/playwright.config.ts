@@ -15,6 +15,8 @@ export default defineConfig({
   reporter: process.env['CI']
     ? [['github'], ['html', { open: 'never' }]]
     : 'list',
+  // Remotes come from the CDN on deployed runs, so allow more time for the first load.
+  expect: { timeout: deployedUrl ? 15_000 : 5_000 },
   use: {
     baseURL,
     trace: 'on-first-retry',
