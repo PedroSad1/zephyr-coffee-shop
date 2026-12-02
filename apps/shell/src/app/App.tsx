@@ -21,7 +21,7 @@ export function App({ remotes }: AppProps) {
   useEffect(() => () => stopReporting.current?.(), []);
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen">
       {/* Headless: owns cart state and answers cart events on every route. */}
       <RemoteBoundary name="Cart runtime" silent onError={onCartRuntimeError}>
         <RemoteSlot load={remotes.CartRuntime} />
@@ -56,6 +56,10 @@ export function App({ remotes }: AppProps) {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
+      <footer className="border-t border-stone-200 py-6 text-center text-sm text-stone-500">
+        Bean &amp; Brew is a demo of Module Federation micro-frontends deployed
+        with Zephyr Cloud.
+      </footer>
     </div>
   );
 }

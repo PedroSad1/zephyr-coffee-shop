@@ -1,3 +1,4 @@
+import { Button } from '@coffee/ui';
 import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react';
 
 interface RemoteBoundaryProps {
@@ -51,19 +52,15 @@ export class RemoteBoundary extends Component<
       return (
         <div
           role="alert"
-          className="rounded-lg border border-stone-300 bg-stone-50 p-6 text-center"
+          className="rounded-xl border border-stone-300 bg-white p-8 text-center"
         >
           <p className="font-medium">{name} is unavailable right now.</p>
           <p className="mt-1 text-sm text-stone-600">
             The rest of the shop keeps working.
           </p>
-          <button
-            type="button"
-            onClick={this.retry}
-            className="mt-4 rounded-md border border-stone-400 px-4 py-1.5 text-sm hover:bg-white"
-          >
+          <Button variant="secondary" onClick={this.retry} className="mt-4">
             Try again
-          </button>
+          </Button>
         </div>
       );
     }

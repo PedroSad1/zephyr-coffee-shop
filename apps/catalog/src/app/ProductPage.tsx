@@ -1,5 +1,6 @@
+import '../styles.css';
 import { findProduct } from '@coffee/data';
-import { formatPrice } from '@coffee/ui';
+import { Badge, EmptyState, Price } from '@coffee/ui';
 import { Link, useParams } from 'react-router-dom';
 import { AddToCartButton } from './AddToCartButton';
 import { CartUnavailableNotice } from './CartUnavailableNotice';
@@ -12,24 +13,25 @@ export default function ProductPage() {
 
   if (!product) {
     return (
-      <section className="py-12 text-center">
-        <h1 className="text-2xl font-semibold">Product not found</h1>
-        <p className="mt-2 text-stone-600">
-          We couldn&apos;t find a coffee with that link.
-        </p>
-        <Link
-          to="/"
-          className="mt-6 inline-block font-medium text-amber-800 underline"
-        >
-          Back to all coffees
-        </Link>
-      </section>
+      <EmptyState
+        title="Product not found"
+        description="We couldn't find a coffee with that link."
+        action={
+          <Link to="/" className="text-brand font-medium underline">
+            Back to all coffees
+          </Link>
+        }
+      />
     );
   }
 
   return (
     <article className="grid gap-8 md:grid-cols-2">
-      <img src={product.imageUrl} alt="" className="w-full rounded-lg" />
+      <img
+        src={product.imageUrl}
+        alt=""
+        className="w-full rounded-xl border border-stone-200"
+      />
       <div className="flex flex-col gap-4">
         <Link to="/" className="text-sm text-stone-600 hover:underline">
           ← All coffees
@@ -46,19 +48,14 @@ export default function ProductPage() {
         <p className="text-stone-700">{product.description}</p>
         <ul aria-label="Tasting notes" className="flex flex-wrap gap-2">
           {product.tastingNotes.map((note) => (
-            <li
-              key={note}
-              className="rounded-full bg-stone-100 px-3 py-1 text-sm"
-            >
-              {note}
+            <li key={note}>
+              <Badge>{note}</Badge>
             </li>
           ))}
         </ul>
         {!available && <CartUnavailableNotice />}
         <div className="flex items-center gap-4">
-          <span className="text-2xl font-semibold">
-            {formatPrice(product.priceCents)}
-          </span>
+          <Price cents={product.priceCents} className="text-2xl" />
           <AddToCartButton product={product} disabled={!available} />
         </div>
       </div>

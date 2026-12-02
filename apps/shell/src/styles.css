@@ -1,0 +1,7 @@
+/* The shell owns global styles: Tailwind's preflight (CSS reset) is included only here. */
+@import 'tailwindcss';
+@import '@coffee/ui/theme.css';
+
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+}

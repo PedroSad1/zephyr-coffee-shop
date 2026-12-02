@@ -1,0 +1,10 @@
+{
+  "latestErrorEvent": {
+    "code": "TYPE-001",
+    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"/Users/pedrosad/.nvm/versions/node/v24.15.0/bin/node \\\"/Users/pedrosad/Library/Application Support/Claude/scratch-workspaces/106c1c20-f66a-41aa-a975-b02124484562/03690cdf-5e43-4d39-b98f-3c7e9a5541c7/scratch-2026-12-02-bf5abe/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/bin/tsc\\\" --project \\\"/Users/pedrosad/Library/Application Support/Claude/scratch-workspaces/106c1c20-f66a-41aa-a975-b02124484562/03690cdf-5e43-4d39-b98f-3c7e9a5541c7/scratch-2026-12-02-bf5abe/apps/catalog/node_modules/.federation/tsconfig.54e53f6b7b2c73ba2772e513f56ed9fb.json\\\"\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
+    "args": {
+      "cmd": "/Users/pedrosad/.nvm/versions/node/v24.15.0/bin/node \"/Users/pedrosad/Library/Application Support/Claude/scratch-workspaces/106c1c20-f66a-41aa-a975-b02124484562/03690cdf-5e43-4d39-b98f-3c7e9a5541c7/scratch-2026-12-02-bf5abe/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/bin/tsc\" --project \"/Users/pedrosad/Library/Application Support/Claude/scratch-workspaces/106c1c20-f66a-41aa-a975-b02124484562/03690cdf-5e43-4d39-b98f-3c7e9a5541c7/scratch-2026-12-02-bf5abe/apps/catalog/node_modules/.federation/tsconfig.54e53f6b7b2c73ba2772e513f56ed9fb.json\""
+    },
+    "timestamp": 1796250985359
+  }
+}

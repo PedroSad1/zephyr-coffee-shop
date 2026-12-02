@@ -1,4 +1,5 @@
-import { formatPrice } from '@coffee/ui';
+import '../styles.css';
+import { Button, Card, EmptyState, Price, formatPrice } from '@coffee/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { selectSummary } from './cart-state';
@@ -9,6 +10,8 @@ export interface CartPageProps {
   store?: CartStore;
 }
 
+const linkClass = 'text-brand font-medium underline';
+
 export default function CartPage({ store = getCartStore() }: CartPageProps) {
   const { lines } = useCartState(store);
   const [confirmedTotal, setConfirmedTotal] = useState<number | null>(null);
@@ -16,33 +19,34 @@ export default function CartPage({ store = getCartStore() }: CartPageProps) {
 
   if (confirmedTotal !== null) {
     return (
-      <section className="mx-auto max-w-xl py-12 text-center">
-        <h1 className="text-2xl font-semibold">Thank you for your order!</h1>
-        <p role="status" className="mt-2 text-stone-600">
-          We charged {formatPrice(confirmedTotal)} to nobody — this is a demo
-          checkout.
-        </p>
-        <Link
-          to="/"
-          className="mt-6 inline-block font-medium text-amber-800 underline"
-        >
-          Keep shopping
-        </Link>
-      </section>
+      <EmptyState
+        title="Thank you for your order!"
+        description={
+          <p role="status">
+            Order total {formatPrice(confirmedTotal)}. This is a demo checkout,
+            so nothing was charged.
+          </p>
+        }
+        action={
+          <Link to="/" className={linkClass}>
+            Keep shopping
+          </Link>
+        }
+      />
     );
   }
 
   if (lines.length === 0) {
     return (
-      <section className="mx-auto max-w-xl py-12 text-center">
-        <h1 className="text-2xl font-semibold">Your cart is empty</h1>
-        <Link
-          to="/"
-          className="mt-6 inline-block font-medium text-amber-800 underline"
-        >
-          Browse coffees
-        </Link>
-      </section>
+      <EmptyState
+        title="Your cart is empty"
+        description="Find a coffee you like and add it here."
+        action={
+          <Link to="/" className={linkClass}>
+            Browse coffees
+          </Link>
+        }
+      />
     );
   }
 
@@ -53,59 +57,62 @@ export default function CartPage({ store = getCartStore() }: CartPageProps) {
 
   return (
     <section className="mx-auto max-w-3xl">
-      <h1 className="mb-6 text-2xl font-semibold">Your cart</h1>
-      <ul className="divide-y divide-stone-200">
-        {lines.map((line) => (
-          <li
-            key={line.productId}
-            aria-label={line.name}
-            className="flex flex-wrap items-center justify-between gap-4 py-4"
-          >
-            <div className="min-w-40 flex-1">
-              <p className="font-medium">{line.name}</p>
-              <p className="text-sm text-stone-600">
-                {formatPrice(line.priceCents)}
-              </p>
-            </div>
-            <QuantityInput
-              value={line.quantity}
-              productName={line.name}
-              onChange={(quantity) =>
-                store.dispatch({
-                  type: 'setQuantity',
-                  productId: line.productId,
-                  quantity,
-                })
-              }
-            />
-            <p className="w-24 text-right font-medium">
-              {formatPrice(line.priceCents * line.quantity)}
-            </p>
-            <button
-              type="button"
-              aria-label={`Remove ${line.name}`}
-              onClick={() =>
-                store.dispatch({ type: 'remove', productId: line.productId })
-              }
-              className="text-sm text-stone-500 underline hover:text-stone-800"
+      <h1 className="mb-6 text-3xl font-semibold">Your cart</h1>
+      <Card as="section" aria-label="Cart items">
+        <ul className="divide-y divide-stone-200">
+          {lines.map((line) => (
+            <li
+              key={line.productId}
+              aria-label={line.name}
+              className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
             >
-              Remove
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-6 flex items-center justify-between border-t border-stone-300 pt-6">
+              <div className="min-w-40 flex-1">
+                <Link
+                  to={`/product/${line.productId}`}
+                  className="font-medium hover:underline"
+                >
+                  {line.name}
+                </Link>
+                <p className="text-sm text-stone-500">
+                  {formatPrice(line.priceCents)} each
+                </p>
+              </div>
+              <QuantityInput
+                value={line.quantity}
+                productName={line.name}
+                onChange={(quantity) =>
+                  store.dispatch({
+                    type: 'setQuantity',
+                    productId: line.productId,
+                    quantity,
+                  })
+                }
+              />
+              <Price
+                cents={line.priceCents * line.quantity}
+                className="w-24 text-right"
+              />
+              <Button
+                variant="ghost"
+                aria-label={`Remove ${line.name}`}
+                onClick={() =>
+                  store.dispatch({ type: 'remove', productId: line.productId })
+                }
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <p className="text-lg">
           Total:{' '}
           <strong data-testid="cart-total">{formatPrice(totalCents)}</strong>
         </p>
-        <button
-          type="button"
-          onClick={placeOrder}
-          className="rounded-md bg-amber-800 px-5 py-2 font-medium text-white hover:bg-amber-900"
-        >
+        <Button onClick={placeOrder} className="px-6 py-2.5 text-base">
           Place order
-        </button>
+        </Button>
       </div>
     </section>
   );

@@ -56,7 +56,10 @@ export function createAppConfig({
       entry: { main: './src/index.ts' },
       output: {
         path: path.resolve(appDir, 'dist'),
-        publicPath: 'auto',
+        // Remotes are loaded cross-origin, so they resolve chunks relative to their own entry
+        // ('auto'). The host is an SPA with nested routes (/product/:id), so its assets
+        // must be absolute or a deep link would request /product/main.js.
+        publicPath: isRemote ? 'auto' : '/',
         uniqueName: name,
         clean: true,
       },
@@ -75,6 +78,21 @@ export function createAppConfig({
       resolve: { extensions: ['...', '.ts', '.tsx', '.jsx'] },
       module: {
         rules: [
+          {
+            // Tailwind CSS v4 through PostCSS; Rspack's native CSS support emits the files.
+            test: /\.css$/,
+            type: 'css/auto',
+            use: [
+              {
+                loader: 'postcss-loader',
+                options: {
+                  postcssOptions: {
+                    plugins: [['@tailwindcss/postcss', { base: appDir }]],
+                  },
+                },
+              },
+            ],
+          },
           {
             test: /\.(j|t)sx?$/,
             exclude: [/node_modules/],

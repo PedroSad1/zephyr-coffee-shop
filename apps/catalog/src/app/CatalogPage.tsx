@@ -1,3 +1,4 @@
+import '../styles.css';
 import type { Roast } from '@coffee/contracts';
 import { products } from '@coffee/data';
 import { useSearchParams } from 'react-router-dom';

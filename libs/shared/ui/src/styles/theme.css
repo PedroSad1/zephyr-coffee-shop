@@ -1,0 +1,14 @@
+/*
+ * Design tokens shared by every micro-frontend. Imported by each app's CSS entry,
+ * so all apps generate matching utilities (bg-brand, text-brand, ...).
+ */
+@theme {
+  --color-brand: #92400e;
+  --color-brand-strong: #78350f;
+  --color-brand-soft: #fef3c7;
+  --font-sans:
+    ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+}
+
+/* Scan the shared UI components for class names. */
+@source "../lib";

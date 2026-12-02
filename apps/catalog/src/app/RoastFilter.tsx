@@ -20,7 +20,7 @@ export function RoastFilter({ value, onChange }: RoastFilterProps) {
       {options.map((option) => (
         <label
           key={option.label}
-          className="cursor-pointer rounded-full border border-stone-300 px-4 py-1 text-sm has-[:checked]:border-amber-800 has-[:checked]:bg-amber-800 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-amber-600"
+          className="cursor-pointer rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand"
         >
           <input
             type="radio"
