@@ -33,16 +33,16 @@ flowchart LR
 
 ## Stack
 
-| Concern       | Choice                                                                  |
-| ------------- | ----------------------------------------------------------------------- |
-| Monorepo      | Nx 24 + pnpm workspaces (`nx affected` for lean CI and deploys)         |
-| Bundler       | Rspack 2 + `@module-federation/enhanced`                                |
-| Hosting       | Zephyr Cloud via `zephyr-rspack-plugin` (`withZephyr()`)                |
-| UI            | React 19, React Router 7, Tailwind CSS v4, a small shared design system |
-| Language      | TypeScript, strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`) |
-| Tests         | Vitest + Testing Library (unit/component), Playwright (end to end)      |
-| Quality gates | ESLint (Nx module boundaries, jsx-a11y, react-hooks), Prettier, `tsc`   |
-| CI/CD         | GitHub Actions: checks on pull requests, Zephyr deploy on merge to main |
+| Concern       | Choice                                                                           |
+| ------------- | -------------------------------------------------------------------------------- |
+| Monorepo      | Nx 24 + pnpm workspaces (`nx affected` for lean CI and deploys)                  |
+| Bundler       | Rspack 2 + `@module-federation/enhanced`                                         |
+| Hosting       | Zephyr Cloud via `zephyr-rspack-plugin` (`withZephyr()`)                         |
+| UI            | React 19, React Router 7, Tailwind CSS v4, a small shared design system          |
+| Language      | TypeScript, strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`)          |
+| Tests         | Vitest + Testing Library (unit/component), Playwright (end to end)               |
+| Quality gates | ESLint (Nx module boundaries, jsx-a11y, react-hooks), Prettier, `tsc`            |
+| CI/CD         | GitHub Actions: checks on pull requests, Zephyr deploy on main after checks pass |
 
 ## Quick start
 

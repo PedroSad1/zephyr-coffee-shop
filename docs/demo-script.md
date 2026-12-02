@@ -20,7 +20,7 @@ pnpm nx build cart
 
 - Point at the output: the Zephyr version URL printed by the plugin.
 - Zephyr dashboard → the three applications and their versions.
-- GitHub → Actions → the `Deploy to Zephyr` run on `main`: `nx affected -t build`
+- GitHub → Actions → the `CI` run on `main`: its `deploy` job (after checks and e2e) runs `nx affected -t build`
   with the `ZEPHYR_CI_TOKEN` secret.
 
 ## 3. The app running (1:45–2:45)
@@ -35,7 +35,7 @@ Open the shell URL.
 
 - Make a visible change in `apps/cart` (e.g. the checkout button text), commit, push,
   merge the pull request.
-- Actions: CI on the PR, then deploy on `main`; the log shows **only `cart`** built.
+- Actions: CI on the PR, then the `deploy` job on `main`; its log shows **only `cart`** built.
 - Dashboard → `shell` → environment `production` → set `cart` to the new version.
 - Reload the environment URL: new cart text, shell untouched.
 
