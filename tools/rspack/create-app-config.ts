@@ -130,6 +130,11 @@ export function createAppConfig({
           ...(isRemote ? { filename: 'remoteEntry.js', exposes } : {}),
           ...(remotes ? { remotes } : {}),
           shared: SHARED,
+          // The default 'version-first' strategy fetches every remote's manifest while the
+          // host boots, so one unreachable remote rejects the bootstrap and blanks the whole
+          // page. 'loaded-first' defers each remote to its first import, where the shell's
+          // error boundaries can contain the failure.
+          shareStrategy: 'loaded-first',
           // Remote types are declared by hand in the shell (src/remotes.d.ts); the
           // generated-types workflow would need every remote served before typecheck.
           dts: false,

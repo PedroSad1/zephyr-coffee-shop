@@ -9,7 +9,7 @@ export default createAppConfig({
   // Local development entries only. On production builds Zephyr replaces them with
   // the deployed versions selected by "zephyr:dependencies" in package.json.
   remotes: {
-    catalog: 'catalog@http://localhost:8101/remoteEntry.js',
-    cart: 'cart@http://localhost:8102/remoteEntry.js',
+    catalog: 'catalog@http://localhost:8101/mf-manifest.json',
+    cart: 'cart@http://localhost:8102/mf-manifest.json',
   },
 });
