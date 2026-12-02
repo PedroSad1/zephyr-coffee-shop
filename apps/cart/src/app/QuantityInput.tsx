@@ -51,7 +51,7 @@ export function QuantityInput({
           }
         }}
         onBlur={() => setDraft(String(value))}
-        className="w-16 rounded-md border border-stone-300 px-2 py-1 text-center"
+        className="focus-visible:ring-brand w-16 rounded-md border border-stone-300 bg-white px-2 py-1 text-center focus-visible:ring-2 focus-visible:outline-none"
       />
     </div>
   );

@@ -6,11 +6,11 @@ export function Header() {
   const cartLabel = itemCount > 0 ? `Cart, ${itemCount} items` : 'Cart';
 
   return (
-    <header className="border-b border-stone-200 bg-white">
+    <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/90 backdrop-blur">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
         <Link
           to="/"
-          className="text-xl font-semibold tracking-tight text-amber-900"
+          className="text-brand text-xl font-semibold tracking-tight"
         >
           Bean &amp; Brew
         </Link>
@@ -24,7 +24,7 @@ export function Header() {
             <span
               data-testid="cart-count"
               aria-hidden="true"
-              className="ml-2 rounded-full bg-amber-800 px-2 py-0.5 text-xs text-white"
+              className="ml-2 bg-brand rounded-full px-2 py-0.5 text-xs text-white"
             >
               {itemCount}
             </span>

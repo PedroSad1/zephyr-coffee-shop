@@ -46,7 +46,7 @@ describe('CartPage', () => {
     renderPage();
 
     const row = screen.getByRole('listitem', { name: 'Colombia Huila' });
-    expect(within(row).getByText('$16.50')).toBeInTheDocument();
+    expect(within(row).getByText('$16.50 each')).toBeInTheDocument();
     expect(
       within(row).getByRole('spinbutton', { name: /quantity/i }),
     ).toHaveValue(2);
