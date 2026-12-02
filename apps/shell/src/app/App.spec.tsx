@@ -1,5 +1,6 @@
 import { subscribe } from '@coffee/contracts';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
 import type { RemoteModules } from './remotes';
@@ -37,6 +38,16 @@ describe('App routing', () => {
   ])('renders the right micro-frontend at %s', async (url, text) => {
     renderAt(url);
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('swaps the micro-frontend when navigating between routes', async () => {
+    renderAt('/product/colombia-huila');
+    expect(await screen.findByText('product page')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Cart' }));
+
+    expect(await screen.findByText('cart page')).toBeInTheDocument();
+    expect(screen.queryByText('product page')).not.toBeInTheDocument();
   });
 
   it('renders a shell-owned not-found page for unknown routes', () => {
