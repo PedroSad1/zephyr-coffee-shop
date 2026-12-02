@@ -1,109 +1,129 @@
-# New Nx Repository
+# Bean & Brew — micro-frontends on Zephyr Cloud
 
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
+A small specialty-coffee shop built as **three independently deployable React
+micro-frontends**, composed at runtime with **Module Federation** and deployed with
+**Zephyr Cloud's default cloud integration** (no cloud account of our own).
 
-✨ Your new, shiny [Nx workspace](https://nx.dev) is ready ✨.
+- `shell` (host) — layout, routing, header with a live cart counter, failure isolation.
+- `catalog` (remote) — product list, roast filter, product detail, "Add to cart".
+- `cart` (remote) — the only owner of cart state: persistence, cart page, checkout.
 
-[Learn more about this workspace setup and its capabilities](https://nx.dev/docs/technologies/typescript/introduction?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or run `npx nx graph` to visually explore what was created. Now, let's get you up to speed!
+The micro-frontends never import each other. They talk through a **typed browser event
+contract**, so each one can be built, tested and released on its own.
 
-🚀 If you haven't connected to Nx Cloud yet, [complete your setup here](https://cloud.nx.app/get-started). Get faster builds with remote caching, distributed task execution, and self-healing CI. [See how your workspace can benefit](#nx-cloud).
+**Live:** <https://sadrabelo-6-shell-zephyr-coffee-shop-pedrosad1-77ba65f67-ze.zephyrcloud.app>
 
-## Generate a library
+```mermaid
+flowchart LR
+  subgraph Browser
+    Shell["shell (host)"]
+    Catalog["catalog (remote)"]
+    Cart["cart (remote)"]
+    Bus(("window CustomEvents"))
+  end
+  Zephyr[("Zephyr Cloud<br/>immutable versions")]
 
-```sh
-npx nx g @nx/js:lib packages/pkg1 --publishable --importPath=@my-org/pkg1
+  Zephyr -- "serves each app's version" --> Shell
+  Shell -- "import('catalog/…')" --> Catalog
+  Shell -- "import('cart/…')" --> Cart
+  Catalog -- "cart:add" --> Bus --> Cart
+  Cart -- "cart:updated" --> Bus
+  Bus -- "cart:updated / cart:unavailable" --> Shell
 ```
 
-## Run tasks
+## Stack
 
-To build the library use:
+| Concern       | Choice                                                                  |
+| ------------- | ----------------------------------------------------------------------- |
+| Monorepo      | Nx 24 + pnpm workspaces (`nx affected` for lean CI and deploys)         |
+| Bundler       | Rspack 2 + `@module-federation/enhanced`                                |
+| Hosting       | Zephyr Cloud via `zephyr-rspack-plugin` (`withZephyr()`)                |
+| UI            | React 19, React Router 7, Tailwind CSS v4, a small shared design system |
+| Language      | TypeScript, strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`) |
+| Tests         | Vitest + Testing Library (unit/component), Playwright (end to end)      |
+| Quality gates | ESLint (Nx module boundaries, jsx-a11y, react-hooks), Prettier, `tsc`   |
+| CI/CD         | GitHub Actions: checks on pull requests, Zephyr deploy on merge to main |
 
-```sh
-npx nx run pkg1:build
+## Quick start
+
+Requires Node 24 (`.nvmrc`) and pnpm (`corepack enable`).
+
+```bash
+nvm use
 ```
 
-To run any task with Nx use:
-
-```sh
-npx nx run <project-name>:<target>
+```bash
+pnpm install
 ```
 
-These targets are either [inferred automatically](https://nx.dev/docs/concepts/inferred-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or defined in the `project.json` or `package.json` files.
-
-[More about running tasks in the docs &raquo;](https://nx.dev/docs/features/run-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Versioning and releasing
-
-To version and release the library use
-
-```
-npx nx release
+```bash
+pnpm nx serve shell
 ```
 
-Pass `--dry-run` to see what would happen without actually releasing the library.
+Open <http://localhost:8100>. Serving the shell also starts `catalog` (8101) and `cart`
+(8102). Development never talks to Zephyr.
 
-[Learn more about Nx release &raquo;](https://nx.dev/docs/features/manage-releases?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+## Commands
 
-## Keep TypeScript project references up to date
+| Command                                      | What it does                                        |
+| -------------------------------------------- | --------------------------------------------------- |
+| `pnpm nx serve shell`                        | Run the whole shop locally with hot reload          |
+| `pnpm nx run-many -t lint typecheck test`    | Lint, type-check and unit-test every project        |
+| `ZE_DISABLED=true pnpm nx run-many -t build` | Production build of every app **without** uploading |
+| `pnpm nx e2e shell-e2e`                      | Playwright suite (starts the dev servers itself)    |
+| `pnpm nx build cart`                         | Production build of `cart` **and deploy to Zephyr** |
+| `pnpm nx affected -t build`                  | Build and deploy only what changed                  |
+| `pnpm nx graph`                              | Explore the project graph                           |
 
-Nx automatically updates TypeScript [project references](https://www.typescriptlang.org/docs/handbook/project-references.html) in `tsconfig.json` files to ensure they remain accurate based on your project dependencies (`import` or `require` statements). This sync is automatically done when running tasks such as `build` or `typecheck`, which require updated references to function correctly.
+## Deployment
 
-To manually trigger the process to sync the project graph dependencies information to the TypeScript project references, run the following command:
+Every production build is uploaded by the Zephyr plugin and becomes an **immutable
+version with its own URL**. The shell resolves its remotes through
+`zephyr:dependencies` in [`apps/shell/package.json`](apps/shell/package.json), never
+through URLs in code. A merge to `main` deploys only the affected apps; a change to
+`cart` uploads a new `cart` version without rebuilding the shell, and a Zephyr
+environment decides which version is live (promotion and rollback without a rebuild).
 
-```sh
-npx nx sync
+Step by step, including the first deploy and troubleshooting:
+[docs/deployment.md](docs/deployment.md).
+
+## Testing
+
+- **Unit and component tests** sit next to the code (`*.spec.ts(x)`): the cart reducer
+  and storage, the event contract, remote loading and error boundaries, the header
+  counter, catalog filtering.
+- **End to end** ([`apps/shell-e2e`](apps/shell-e2e)): the full shopping flow, reload
+  persistence, deep links, not-found pages, and **resilience** — with the cart remote
+  blocked, the shop still renders, explains why "Add to cart" is disabled and shows a
+  fallback on `/cart`.
+- The same suite runs against a deployed shell:
+
+```bash
+E2E_BASE_URL=https://<shell-version>.zephyrcloud.app pnpm nx e2e shell-e2e
 ```
 
-You can enforce that the TypeScript project references are always in the correct state when running in CI by adding a step to your CI job configuration that runs the following command:
+## Project structure
 
-```sh
-npx nx sync:check
+```
+apps/
+  shell/          host: layout, routes, header, RemoteBoundary, cart availability
+  catalog/        remote: CatalogPage, ProductPage
+  cart/           remote: CartPage, CartRuntime (headless), state + storage
+  shell-e2e/      Playwright tests
+libs/shared/
+  contracts/      domain types + typed emit/subscribe event contract
+  data/           static product catalog
+  ui/             design tokens and components
+tools/rspack/     createAppConfig: the one Rspack + Module Federation + Zephyr config
+docs/             architecture, deployment guide, ADRs, demo script
 ```
 
-[Learn more about nx sync](https://nx.dev/reference/nx-commands#sync)
+## Documentation
 
-## Nx Cloud
-
-Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) pipeline. It includes features such as:
-
-- [Remote caching](https://nx.dev/docs/features/ci-features/remote-cache?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task distribution across multiple machines](https://nx.dev/docs/features/ci-features/distribute-task-execution?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Automated e2e test splitting](https://nx.dev/docs/features/ci-features/split-e2e-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task flakiness detection and rerunning](https://nx.dev/docs/features/ci-features/flaky-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-### Set up CI (non-Github Actions CI)
-
-**Note:** This is only required if your CI provider is not GitHub Actions.
-
-Use the following command to configure a CI workflow for your workspace:
-
-```sh
-npx nx g ci-workflow
-```
-
-[Learn more about Nx on CI](https://nx.dev/docs/features/ci-features?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Install Nx Console
-
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
-
-[Install Nx Console &raquo;](https://nx.dev/docs/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## 🔗 Learn More
-
-- [Nx Documentation](https://nx.dev/docs)
-- [Crafting Your Workspace Tutorial](https://nx.dev/docs/getting-started/tutorials/crafting-your-workspace)
-- [Module Boundaries](https://nx.dev/docs/features/enforce-module-boundaries)
-- [Releasing Packages](https://nx.dev/docs/features/manage-releases)
-- [Nx Plugins](https://nx.dev/docs/concepts/nx-plugins)
-- [Nx Cloud](https://nx.dev/nx-cloud)
-
-## 💬 Community
-
-Join the Nx community:
-
-- [Discord](https://go.nx.dev/community)
-- [X (Twitter)](https://twitter.com/nxdevtools)
-- [LinkedIn](https://www.linkedin.com/company/nrwl)
-- [YouTube](https://www.youtube.com/@nxdevtools)
-- [Blog](https://nx.dev/blog)
+- [Architecture](docs/architecture.md) — ownership, event contract, failure isolation.
+- [Deployment guide](docs/deployment.md) — Zephyr setup, CI, promotion and rollback.
+- [Demo script](docs/demo-script.md) — the recorded walkthrough, step by step.
+- Architecture decision records:
+  - [0001 Nx monorepo with Rspack](docs/adr/0001-nx-monorepo-with-rspack.md)
+  - [0002 Event-based communication between micro-frontends](docs/adr/0002-event-based-cross-mfe-communication.md)
+  - [0003 Remote resolution through Zephyr](docs/adr/0003-zephyr-remote-resolution.md)

@@ -16,10 +16,7 @@
       },
       "dependsOn": [
         {
-          "projects": [
-            "catalog",
-            "cart"
-          ],
+          "projects": ["catalog", "cart"],
           "target": "serve"
         }
       ]
@@ -38,14 +35,8 @@
         "cwd": "apps/shell"
       },
       "cache": true,
-      "inputs": [
-        "default",
-        "^default"
-      ]
+      "inputs": ["default", "^default"]
     }
   },
-  "tags": [
-    "type:app",
-    "scope:host"
-  ]
+  "tags": ["type:app", "scope:host"]
 }

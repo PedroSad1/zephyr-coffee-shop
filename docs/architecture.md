@@ -14,7 +14,7 @@ flowchart LR
   end
   Zephyr[("Zephyr Cloud<br/>immutable versions + tags")]
 
-  Zephyr -- "remoteEntry.js (resolved version)" --> Shell
+  Zephyr -- "mf-manifest.json (resolved version)" --> Shell
   Shell -- "import('catalog/…')" --> Catalog
   Shell -- "import('cart/…')" --> Cart
   Catalog -- "cart:add" --> Bus
@@ -83,6 +83,12 @@ Each remote renders inside a `RemoteBoundary` (Suspense + error boundary):
   "Add to cart" with an explanation even if it mounts later.
 - Lazy remote components are cached outside React state, so a failing remote is
   requested once (not in a loop) and again only when the user retries.
+- Module Federation runs with `shareStrategy: 'loaded-first'`. The default
+  (`version-first`) fetches every remote's manifest while the host boots, so one
+  unreachable remote would reject the bootstrap and blank the page before any boundary
+  exists. With `loaded-first` each remote is fetched on its first import, inside its
+  boundary. Local development loads remotes through `mf-manifest.json` like production,
+  so the Playwright resilience tests cover this path.
 
 ## Shared dependencies
 
