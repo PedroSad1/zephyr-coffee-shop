@@ -1,10 +1,16 @@
-// Exposed by the federation plugin as 'cart/App'.
-// Consumers render it lazily via `lazyProvider('cart', 'App')`.
+import { BrowserRouter } from 'react-router-dom';
+import CartPage from './app/CartPage';
+import CartRuntime from './app/CartRuntime';
+
+/** Standalone development harness: runs the cart remote on its own, without the shell. */
 export function App() {
   return (
-    <section data-testid="cart">
-      <h1>Hello from cart</h1>
-    </section>
+    <BrowserRouter>
+      <CartRuntime />
+      <main className="p-6">
+        <CartPage />
+      </main>
+    </BrowserRouter>
   );
 }
 

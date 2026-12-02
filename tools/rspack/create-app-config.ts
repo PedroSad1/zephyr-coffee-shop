@@ -1,0 +1,119 @@
+import { ModuleFederationPlugin } from '@module-federation/enhanced/rspack';
+import { NxReadySignalPlugin } from '@nx/rspack/ready-signal';
+import { defineConfig, type RspackOptions } from '@rspack/cli';
+import { rspack } from '@rspack/core';
+import { ReactRefreshRspackPlugin } from '@rspack/plugin-react-refresh';
+import * as path from 'node:path';
+
+type ModuleFederationOptions = ConstructorParameters<
+  typeof ModuleFederationPlugin
+>[0];
+
+export interface AppConfigOptions {
+  /** Absolute directory of the app (where index.html and src/ live). */
+  appDir: string;
+  /** Federation container name; also the Zephyr application name. */
+  name: string;
+  /** Local dev-server port. */
+  port: number;
+  /** Modules this app exposes (remotes only). */
+  exposes?: Record<string, string>;
+  /**
+   * Remotes this app consumes (host only). Values are the *local development*
+   * entries; on a production build Zephyr rewrites them to the deployed versions
+   * selected by `zephyr:dependencies` in the app's package.json.
+   */
+  remotes?: Record<string, string>;
+}
+
+/**
+ * Singletons every micro-frontend must share, so there is exactly one React
+ * and one router instance on the page. Versions come from each app's package.json.
+ */
+const SHARED: ModuleFederationOptions['shared'] = {
+  react: { singleton: true, requiredVersion: '^19.0.0' },
+  'react-dom': { singleton: true, requiredVersion: '^19.0.0' },
+  'react-router-dom': { singleton: true, requiredVersion: '^7.0.0' },
+};
+
+const LOCAL_ORIGIN =
+  /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
+
+/** Builds the Rspack config shared by the shell and every remote. */
+export function createAppConfig({
+  appDir,
+  name,
+  port,
+  exposes,
+  remotes,
+}: AppConfigOptions) {
+  return defineConfig((_env, argv): RspackOptions => {
+    const isDev = argv.mode !== 'production';
+    const isRemote = exposes !== undefined;
+
+    return {
+      context: appDir,
+      entry: { main: './src/index.ts' },
+      output: {
+        path: path.resolve(appDir, 'dist'),
+        publicPath: 'auto',
+        uniqueName: name,
+        clean: true,
+      },
+      devServer: {
+        port,
+        historyApiFallback: true,
+        hot: true,
+        // Remotes are fetched cross-origin by the shell during local development.
+        headers: (req): Record<string, string> => {
+          const origin = req.headers.origin;
+          return origin && LOCAL_ORIGIN.test(origin)
+            ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
+            : { Vary: 'Origin' };
+        },
+      },
+      resolve: { extensions: ['...', '.ts', '.tsx', '.jsx'] },
+      module: {
+        rules: [
+          {
+            test: /\.(j|t)sx?$/,
+            exclude: [/node_modules/],
+            use: {
+              loader: 'builtin:swc-loader',
+              options: {
+                jsc: {
+                  parser: { syntax: 'typescript', tsx: true },
+                  transform: {
+                    react: {
+                      runtime: 'automatic',
+                      development: isDev,
+                      refresh: isDev,
+                    },
+                  },
+                },
+                env: {
+                  targets:
+                    'Chrome >= 87, Firefox >= 78, Edge >= 88, Safari >= 14',
+                },
+              },
+            },
+          },
+        ],
+      },
+      plugins: [
+        isDev && new ReactRefreshRspackPlugin(),
+        new rspack.HtmlRspackPlugin({
+          template: './index.html',
+          ...(isRemote ? { excludeChunks: [name] } : {}),
+        }),
+        new ModuleFederationPlugin({
+          name,
+          ...(isRemote ? { filename: 'remoteEntry.js', exposes } : {}),
+          ...(remotes ? { remotes } : {}),
+          shared: SHARED,
+        }),
+        new NxReadySignalPlugin(),
+      ].filter(Boolean),
+    };
+  });
+}
