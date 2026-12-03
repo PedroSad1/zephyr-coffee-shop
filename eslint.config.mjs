@@ -36,6 +36,14 @@ export default [
               onlyDependOnLibsWithTags: ['type:lib', 'type:tooling'],
             },
             { sourceTag: 'type:lib', onlyDependOnLibsWithTags: ['type:lib'] },
+            // Inside the shared libs: the event/type contracts depend on nothing, the UI
+            // kit knows no domain data, and the product data only uses the contracts.
+            { sourceTag: 'layer:contracts', onlyDependOnLibsWithTags: [] },
+            { sourceTag: 'layer:ui', onlyDependOnLibsWithTags: [] },
+            {
+              sourceTag: 'layer:data',
+              onlyDependOnLibsWithTags: ['layer:contracts'],
+            },
           ],
         },
       ],

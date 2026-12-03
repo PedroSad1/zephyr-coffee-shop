@@ -1,12 +1,14 @@
 # Bean & Brew — micro-frontends on Zephyr Cloud
 
-A small specialty-coffee shop built as **four independently deployable React
+A small specialty-coffee shop built as **five independently deployable React
 micro-frontends**, composed at runtime with **Module Federation** and deployed with
 **Zephyr Cloud's default cloud integration** (no cloud account of our own).
 
 - `shell` (host) — layout, routing, header with a live cart counter, failure isolation.
 - `catalog` (remote) — product list, roast filter, product detail, "Add to cart".
-- `cart` (remote) — the only owner of cart state: persistence, cart page, checkout.
+- `cart` (remote) — the only owner of cart state: persistence, cart page.
+- `checkout` (remote) — shipping → delivery → review → confirmation. Reads the cart's
+  lines and tells the cart to empty itself, only through events.
 - `reviews` (remote, **built with Vite**) — product reviews, rendered by the shell under
   the catalog's product page. Rspack host, Vite remote, one React.
 
@@ -22,6 +24,7 @@ flowchart LR
     Shell["shell (host)"]
     Catalog["catalog (remote)"]
     Cart["cart (remote)"]
+    Checkout["checkout (remote)"]
     Reviews["reviews (remote, Vite)"]
     Bus(("window CustomEvents"))
   end
@@ -30,10 +33,13 @@ flowchart LR
   Zephyr -- "serves each app's version" --> Shell
   Shell -- "import('catalog/…')" --> Catalog
   Shell -- "import('cart/…')" --> Cart
+  Shell -- "import('checkout/…')" --> Checkout
   Shell -- "import('reviews/…')" --> Reviews
   Catalog -- "cart:add" --> Bus --> Cart
   Cart -- "cart:updated" --> Bus
   Bus -- "cart:updated / cart:unavailable" --> Shell
+  Bus -- "cart:updated (lines)" --> Checkout
+  Checkout -- "checkout:completed" --> Bus
 ```
 
 ## Stack
@@ -46,7 +52,7 @@ flowchart LR
 | UI            | React 19, React Router 7, Tailwind CSS v4, a small shared design system        |
 | Language      | TypeScript, strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`)        |
 | Tests         | Vitest + Testing Library (unit/component), Playwright (end to end)             |
-| Quality gates | ESLint (Nx module boundaries, jsx-a11y, react-hooks), Prettier, `tsc`          |
+| Quality gates | ESLint (module boundaries, jsx-a11y), Prettier, `tsc`, axe, Lighthouse CI      |
 | CI/CD         | GitHub Actions: PR previews on Zephyr, tested release candidate on every merge |
 
 ## Quick start
@@ -66,7 +72,7 @@ pnpm nx serve shell
 ```
 
 Open <http://localhost:8100>. Serving the shell also starts `catalog` (8101), `cart`
-(8102) and `reviews` (8103, Vite). Development never talks to Zephyr.
+(8102), `reviews` (8103, Vite) and `checkout` (8104). Development never talks to Zephyr.
 
 ## Commands
 
@@ -119,6 +125,7 @@ apps/
   shell/          host: layout, routes, header, Remote (isolation), cart availability
   catalog/        remote: CatalogPage, ProductPage
   cart/           remote: CartPage, CartRuntime (headless), state + storage
+  checkout/       remote: CheckoutPage (shipping, delivery, review, confirmation)
   reviews/        remote built with Vite: ProductReviews
   shell-e2e/      Playwright tests
 libs/shared/
@@ -140,3 +147,4 @@ docs/             architecture, deployment guide, ADRs, demo script
   - [0002 Event-based communication between micro-frontends](docs/adr/0002-event-based-cross-mfe-communication.md)
   - [0003 Remote resolution through Zephyr](docs/adr/0003-zephyr-remote-resolution.md)
   - [0004 Release candidates, previews and a Vite remote](docs/adr/0004-release-candidates-previews-vite-remote.md)
+  - [0005 Checkout remote and contract evolution](docs/adr/0005-checkout-remote-and-contract-evolution.md)

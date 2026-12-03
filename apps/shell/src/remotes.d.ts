@@ -14,3 +14,8 @@ declare module 'cart/*' {
   const Component: ComponentType;
   export default Component;
 }
+declare module 'checkout/*' {
+  import type { ComponentType } from 'react';
+  const Component: ComponentType;
+  export default Component;
+}

@@ -33,7 +33,11 @@ describe('CartRuntime', () => {
 
     render(<CartRuntime store={createCartStore(localStorage)} />);
 
-    expect(updates.at(-1)).toEqual({ itemCount: 2, totalCents: 3300 });
+    expect(updates.at(-1)).toEqual({
+      itemCount: 2,
+      totalCents: 3300,
+      lines: [{ ...addHuila, quantity: 2 }],
+    });
     stop();
   });
 
@@ -46,7 +50,11 @@ describe('CartRuntime', () => {
 
     expect(store.getState().lines).toEqual([addHuila]);
     expect(loadCart(localStorage).lines).toEqual([addHuila]);
-    expect(updates.at(-1)).toEqual({ itemCount: 1, totalCents: 1650 });
+    expect(updates.at(-1)).toEqual({
+      itemCount: 1,
+      totalCents: 1650,
+      lines: [addHuila],
+    });
     stop();
   });
 
@@ -57,8 +65,23 @@ describe('CartRuntime', () => {
 
     act(() => emit('cart:sync-request', {}));
 
-    expect(updates).toEqual([{ itemCount: 1, totalCents: 1650 }]);
+    expect(updates).toEqual([
+      { itemCount: 1, totalCents: 1650, lines: [addHuila] },
+    ]);
     stop();
+  });
+
+  it('empties the cart when the checkout completes an order', () => {
+    saveCart(localStorage, { lines: [addHuila] });
+    const store = createCartStore(localStorage);
+    render(<CartRuntime store={store} />);
+
+    act(() =>
+      emit('checkout:completed', { orderId: 'BB-1', totalCents: 1650 }),
+    );
+
+    expect(store.getState().lines).toEqual([]);
+    expect(loadCart(localStorage).lines).toEqual([]);
   });
 
   it('stops listening after unmount', () => {

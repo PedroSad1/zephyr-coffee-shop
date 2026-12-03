@@ -1,7 +1,8 @@
 import { emit, subscribe, type AppVersion } from '@coffee/contracts';
 import { useEffect, useState } from 'react';
+import { useFallbackRemotes } from './fallback-status';
 
-const ORDER = ['shell', 'catalog', 'cart', 'reviews'];
+const ORDER = ['shell', 'catalog', 'cart', 'checkout', 'reviews'];
 const rank = (app: string) => {
   const index = ORDER.indexOf(app);
   return index === -1 ? ORDER.length : index;
@@ -13,6 +14,7 @@ const rank = (app: string) => {
  */
 export function VersionFooter() {
   const [versions, setVersions] = useState<Record<string, AppVersion>>({});
+  const fallbacks = useFallbackRemotes();
 
   useEffect(() => {
     const stop = subscribe('app:version', (version) =>
@@ -30,12 +32,13 @@ export function VersionFooter() {
   return (
     <ul
       aria-label="Running versions"
-      className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs text-stone-400"
+      className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs text-stone-600"
     >
       {entries.map(({ app, commit, builtAt, zephyrBuild }) => (
         <li key={app} title={builtAt ? `Built ${builtAt}` : undefined}>
           {app}
           {zephyrBuild === undefined ? '' : ` #${zephyrBuild}`} · {commit}
+          {fallbacks.has(app) ? ' · fallback' : ''}
         </li>
       ))}
     </ul>

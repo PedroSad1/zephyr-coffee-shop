@@ -29,12 +29,17 @@ export default function CartRuntime({
       store.dispatch({ type: 'add', line }),
     );
     const stopSync = subscribe('cart:sync-request', announce);
+    // The checkout owns placing the order; the cart owns its own contents.
+    const stopCompleted = subscribe('checkout:completed', () =>
+      store.dispatch({ type: 'clear' }),
+    );
     announce();
 
     return () => {
       stopStore();
       stopAdd();
       stopSync();
+      stopCompleted();
     };
   }, [store]);
 

@@ -71,3 +71,7 @@ test-results
 .agents/
 AGENTS.md
 CLAUDE.md
+.lighthouseci/
+
+# Build output saved by CI and the contract test docs
+*-build.log

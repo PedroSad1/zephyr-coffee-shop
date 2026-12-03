@@ -1,6 +1,6 @@
 # Architecture
 
-Bean & Brew is a small specialty-coffee shop split into four independently deployable
+Bean & Brew is a small specialty-coffee shop split into five independently deployable
 micro-frontends that are composed at runtime with **Module Federation** and hosted on
 **Zephyr Cloud**.
 
@@ -10,6 +10,7 @@ flowchart LR
     Shell["shell (host)<br/>layout · routing · header"]
     Catalog["catalog (remote)<br/>CatalogPage · ProductPage"]
     Cart["cart (remote)<br/>CartPage · CartRuntime"]
+    Checkout["checkout (remote)<br/>CheckoutPage"]
     Reviews["reviews (remote, Vite)<br/>ProductReviews"]
     Bus(("window<br/>CustomEvents"))
   end
@@ -18,6 +19,7 @@ flowchart LR
   Zephyr -- "mf-manifest.json (resolved version)" --> Shell
   Shell -- "import('catalog/…')" --> Catalog
   Shell -- "import('cart/…')" --> Cart
+  Shell -- "import('checkout/…')" --> Checkout
   Shell -- "import('reviews/…')" --> Reviews
   Catalog -- "cart:add" --> Bus
   Bus -- "cart:add / cart:sync-request" --> Cart
@@ -32,6 +34,7 @@ flowchart LR
 | `apps/shell` (host)     | Page layout, routing, header cart counter, failure isolation of remotes     | –                                          |
 | `apps/catalog`          | Product list, roast filter (URL `?roast=`), product detail, "Add to cart"   | `./CatalogPage`, `./ProductPage`           |
 | `apps/cart`             | **The only owner of cart state**: reducer, persistence, cart page, checkout | `./CartPage`, `./CartRuntime` (headless)   |
+| `apps/checkout`         | Placing an order: shipping details, delivery, review, confirmation          | `./CheckoutPage`                           |
 | `apps/reviews` (Vite)   | Customer reviews of a product, shown under the product page                 | `./ProductReviews`                         |
 | `libs/shared/contracts` | Domain types and the typed event contract                                   | `emit`, `subscribe`, `CartEventMap`, types |
 | `libs/shared/data`      | Static catalog data (no backend)                                            | `products`, `findProduct`, `roasts`        |
@@ -40,7 +43,19 @@ flowchart LR
 
 Rules enforced by ESLint (`@nx/enforce-module-boundaries`): apps may import only shared
 libraries (`type:lib`) and build tooling (`type:tooling`), never each other. The only
-way micro-frontends talk is the event contract below.
+way micro-frontends talk is the event contract below. Inside the shared libraries,
+`layer:*` tags keep the dependency direction one-way:
+
+| Library     | Tag               | May depend on     |
+| ----------- | ----------------- | ----------------- |
+| `contracts` | `layer:contracts` | nothing           |
+| `ui`        | `layer:ui`        | nothing           |
+| `data`      | `layer:data`      | `layer:contracts` |
+
+Each library's `src/index.ts` lists its public API by name (no `export *`), so an
+internal helper cannot become part of a cross-deployment contract by accident. The
+target structure, and what is deliberately left as it is, is in
+[`architecture/FEATURE-ARCH-TARGET.md`](architecture/FEATURE-ARCH-TARGET.md).
 
 ## Event contract
 
@@ -48,14 +63,27 @@ Defined once in [`libs/shared/contracts`](../libs/shared/contracts/src/lib/types
 dispatched as `CustomEvent`s on `window`. Changes must stay backward compatible (add
 optional fields; never rename or remove), because each app is deployed on its own.
 
-| Event                 | Payload                                     | Emitted by                        | Listened to by          |
-| --------------------- | ------------------------------------------- | --------------------------------- | ----------------------- |
-| `cart:add`            | `{ productId, name, priceCents, quantity }` | catalog                           | cart (`CartRuntime`)    |
-| `cart:updated`        | `{ itemCount, totalCents }`                 | cart, on start / change / request | shell header, catalog   |
-| `cart:sync-request`   | `{}`                                        | shell header, catalog (on mount)  | cart; shell (when down) |
-| `cart:unavailable`    | `{ reason }`                                | shell, when the cart remote fails | catalog                 |
-| `app:version`         | `{ app, commit, builtAt, zephyrBuild? }`    | every app, on mount / on request  | shell footer            |
-| `app:version-request` | `{}`                                        | shell footer (on mount)           | every app               |
+| Event                 | Payload                                     | Emitted by                                 | Listened to by                  |
+| --------------------- | ------------------------------------------- | ------------------------------------------ | ------------------------------- |
+| `cart:add`            | `{ productId, name, priceCents, quantity }` | catalog                                    | cart (`CartRuntime`)            |
+| `cart:updated`        | `{ itemCount, totalCents, lines? }`         | cart, on start / change / request          | shell header, catalog, checkout |
+| `cart:sync-request`   | `{}`                                        | shell header, catalog, checkout (on mount) | cart; shell (when down)         |
+| `cart:unavailable`    | `{ reason }`                                | shell, when the cart remote fails          | catalog, checkout               |
+| `checkout:completed`  | `{ orderId, totalCents }`                   | checkout, when an order is placed          | cart (empties itself)           |
+| `app:version`         | `{ app, commit, builtAt, zephyrBuild? }`    | every app, on mount / on request           | shell footer                    |
+| `app:version-request` | `{}`                                        | shell footer (on mount)                    | every app                       |
+
+### Evolving the contract: `lines`
+
+`lines` was added to `cart:updated` for the checkout, as an **optional** field. A shell
+or catalog built before it ignores it; a checkout talking to a cart built before it gets
+`cart:updated` without `lines` and says the cart version does not support checkout yet,
+instead of showing an empty order. Neither side has to be released first. See
+[ADR 0005](adr/0005-checkout-remote-and-contract-evolution.md).
+
+Every pull request checks this against the real thing: its remotes run inside the shell
+production serves, in the
+[cross-version contract test](deployment.md#cross-version-contract-test).
 
 ### Why a sync request?
 
@@ -78,6 +106,35 @@ sequenceDiagram
 ```
 
 ## Failure isolation
+
+Two layers. First the shell tries **another version** of the failing remote; only if
+that fails too does the error reach the UI.
+
+### Fallback to the version production serves
+
+[`remote-fallback.ts`](../apps/shell/src/app/remote-fallback.ts) is a Module Federation
+runtime plugin (`errorLoadRemote` hook). When a module of a pinned remote fails to load
+(its host is down, the version was removed, a chunk 404s), it registers the fallback
+version as a second remote (`cart__fallback`, same container global) and loads the
+same module from it.
+
+- **Which fallback:** CI reads the production environment's `zephyr-manifest.json`
+  right before building the shell
+  ([`remote-fallbacks.mjs`](../tools/scripts/remote-fallbacks.mjs)) and passes it in
+  `REMOTE_FALLBACKS`. A release candidate therefore falls back to the versions that
+  were live, and verified, when it was built: the last known good.
+- **Visible:** the footer marks the remote, e.g. `cart #13 · 2aca7d9 · fallback`.
+- **Not for the Vite remote:** its entry is an ES module, and the plugin loads
+  fallbacks as scripts. `reviews` goes straight to its error boundary.
+- **Runs before React exists:** runtime plugins execute before the shared scope is
+  initialised, so the plugin announces fallbacks with a DOM event instead of importing
+  React; [`fallback-status.ts`](../apps/shell/src/app/fallback-status.ts) turns it into
+  state for the footer.
+- Locally each Rspack remote falls back from its `mf-manifest.json` to its
+  `remoteEntry.js`, so [`fallback.spec.ts`](../apps/shell-e2e/src/fallback.spec.ts)
+  exercises the path by breaking only the manifest.
+
+### Error boundaries
 
 Each remote renders through `Remote` (an error boundary around Suspense and the lazy
 remote module):
@@ -106,6 +163,28 @@ build number parsed from the URL the app was served from (`…-8-cart-…` → `
 shell footer lists them, e.g. `shell #18 · 84a2215  catalog #14 · 2aca7d9  cart #13 · 2aca7d9  reviews #16 · 84a2215`.
 After a remote is released on its own, only its entry changes.
 
+## Loading remotes before the click
+
+A route's remotes are fetched when the user shows intent: the pointer reaches an
+internal link or keyboard focus lands on it.
+[`preload.ts`](../apps/shell/src/app/preload.ts) maps the link's path to the remotes that
+route renders (`/product/:id` → `ProductPage` and `ProductReviews`) and calls their
+loaders once. The route's own lazy `import()` then resolves from the same module cache,
+so on a typical hover the remote's chunks have arrived by the time the click lands. A
+failed preload is ignored: the route loads again on navigation and reports the error in
+its own boundary. `preload.spec.ts` checks in a real browser that hovering **Cart**
+requests the cart's chunk before any click.
+
+## Accessibility
+
+`accessibility.spec.ts` runs axe (WCAG 2.1 A and AA) on the catalog, a product with
+reviews, the cart, checkout with validation errors and the page shown when a remote is
+down. It found two real issues, both fixed: the footer's grey text was below 4.5:1
+contrast, and the cart link's `aria-label` ("Cart, 4 items") did not contain its visible
+text, which breaks voice control (it now reads "Cart 4 items" from the visible text and a
+visually hidden "items"). Lighthouse checks the deployed preview again (see
+[deployment](deployment.md#pull-request-previews)).
+
 ## Mixing bundlers
 
 `reviews` is built with **Vite** (`@module-federation/vite`), the other three apps with
@@ -122,7 +201,8 @@ What makes this work:
 - Same federation name (`reviews`) in the Vite config, the shell's remotes,
   `zephyr:dependencies` and the package name.
 - Same singletons and version ranges as the Rspack apps, so React and the router
-  are shared across bundlers: one React on the page, one router context.
+  are shared across bundlers: one React on the page, one router context. Both configs
+  import them from one place, [`tools/rspack/shared.ts`](../tools/rspack/shared.ts).
 - Chunks are emitted with relative URLs (`renderBuiltUrl`), so they load from the
   remote's own origin.
 - Vite bundles have no webpack public path; `ProductReviews` passes `import.meta.url`
@@ -133,6 +213,11 @@ What makes this work:
 `react`, `react-dom` and `react-router-dom` are Module Federation **singletons**: one
 copy on the page, one router context shared by host and remotes. Shared libraries in
 `libs/` are workspace source packages compiled into each app.
+
+The Rspack apps enable `experiments.asyncStartup`: the federation runtime initialises
+the shared scope before the entry module runs, so `src/main.tsx` imports React directly.
+Without it, each app would need the classic `index.ts` → `import('./bootstrap')`
+indirection to keep shared modules from being evaluated too early.
 
 ## Styling
 

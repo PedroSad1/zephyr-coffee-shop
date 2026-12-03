@@ -3,12 +3,15 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/ui/src",
   "projectType": "library",
-  "tags": ["type:lib"],
+  "tags": ["type:lib", "layer:ui"],
   "targets": {
     "typecheck": {
       "executor": "nx:run-commands",
       "cache": true,
-      "options": { "command": "tsc -p tsconfig.json", "cwd": "libs/shared/ui" }
+      "options": {
+        "command": "tsc -p tsconfig.json",
+        "cwd": "libs/shared/ui"
+      }
     }
   }
 }
