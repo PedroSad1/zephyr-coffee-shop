@@ -116,7 +116,7 @@ E2E_BASE_URL=https://<shell-version>.zephyrcloud.app pnpm nx e2e shell-e2e
 
 ```
 apps/
-  shell/          host: layout, routes, header, RemoteBoundary, cart availability
+  shell/          host: layout, routes, header, Remote (isolation), cart availability
   catalog/        remote: CatalogPage, ProductPage
   cart/           remote: CartPage, CartRuntime (headless), state + storage
   reviews/        remote built with Vite: ProductReviews

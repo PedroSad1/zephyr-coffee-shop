@@ -10,9 +10,8 @@ import houseEspressoPhoto from '../assets/house-espresso.webp';
 import peruCajamarcaPhoto from '../assets/peru-cajamarca.webp';
 import decafMexicoPhoto from '../assets/decaf-mexico.webp';
 
-type ProductSeed = Omit<Product, 'imageUrl'>;
-
-const seeds: ProductSeed[] = [
+/** Photos from Unsplash (Unsplash License); credits in src/assets/CREDITS.md. */
+export const products: readonly Product[] = [
   {
     id: 'ethiopia-yirgacheffe',
     name: 'Ethiopia Yirgacheffe',
@@ -21,6 +20,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['jasmine', 'bergamot', 'lemon'],
     priceCents: 1890,
     weightGrams: 250,
+    imageUrl: ethiopiaYirgacheffePhoto,
     description:
       'Washed heirloom varieties with a floral aroma and a tea-like body.',
   },
@@ -32,6 +32,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['blackcurrant', 'grapefruit', 'cane sugar'],
     priceCents: 2150,
     weightGrams: 250,
+    imageUrl: kenyaNyeriAaPhoto,
     description:
       'SL28 and SL34 grown at altitude, bright and juicy with a long finish.',
   },
@@ -43,6 +44,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['red apple', 'caramel', 'cocoa'],
     priceCents: 1650,
     weightGrams: 250,
+    imageUrl: colombiaHuilaPhoto,
     description:
       'A balanced everyday coffee from smallholder farms in southern Colombia.',
   },
@@ -54,6 +56,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['hazelnut', 'milk chocolate', 'toffee'],
     priceCents: 1450,
     weightGrams: 250,
+    imageUrl: brazilCerradoPhoto,
     description:
       'Natural process, low acidity and a creamy body. Great for espresso.',
   },
@@ -65,6 +68,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['orange zest', 'brown sugar', 'almond'],
     priceCents: 1750,
     weightGrams: 250,
+    imageUrl: guatemalaAntiguaPhoto,
     description:
       'Volcanic soil and cool nights give this coffee a sweet, clean cup.',
   },
@@ -76,6 +80,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['honey', 'apricot', 'white grape'],
     priceCents: 1990,
     weightGrams: 250,
+    imageUrl: costaRicaTarrazuPhoto,
     description:
       'Honey process lot with a syrupy sweetness and gentle acidity.',
   },
@@ -87,6 +92,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['cedar', 'dark chocolate', 'spice'],
     priceCents: 1690,
     weightGrams: 250,
+    imageUrl: sumatraMandhelingPhoto,
     description: 'Wet-hulled, earthy and full-bodied with a lingering finish.',
   },
   {
@@ -97,6 +103,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['cocoa', 'molasses', 'roasted nuts'],
     priceCents: 1390,
     weightGrams: 250,
+    imageUrl: houseEspressoPhoto,
     description:
       'Our go-to blend for milk drinks: rich crema and a sweet finish.',
   },
@@ -108,6 +115,7 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['plum', 'panela', 'walnut'],
     priceCents: 1590,
     weightGrams: 250,
+    imageUrl: peruCajamarcaPhoto,
     description:
       'Organic, cooperative-grown coffee with a round, sweet profile.',
   },
@@ -119,30 +127,11 @@ const seeds: ProductSeed[] = [
     tastingNotes: ['chocolate', 'malt', 'vanilla'],
     priceCents: 1550,
     weightGrams: 250,
+    imageUrl: decafMexicoPhoto,
     description:
       'Swiss Water decaffeinated, so you keep the flavor without the caffeine.',
   },
 ];
-
-/** Photos from Unsplash (Unsplash License); credits in src/assets/CREDITS.md. */
-const photos: Record<string, string> = {
-  'ethiopia-yirgacheffe': ethiopiaYirgacheffePhoto,
-  'kenya-nyeri-aa': kenyaNyeriAaPhoto,
-  'colombia-huila': colombiaHuilaPhoto,
-  'brazil-cerrado': brazilCerradoPhoto,
-  'guatemala-antigua': guatemalaAntiguaPhoto,
-  'costa-rica-tarrazu': costaRicaTarrazuPhoto,
-  'sumatra-mandheling': sumatraMandhelingPhoto,
-  'house-espresso': houseEspressoPhoto,
-  'peru-cajamarca': peruCajamarcaPhoto,
-  'decaf-mexico': decafMexicoPhoto,
-};
-
-export const products: readonly Product[] = seeds.map((seed) => {
-  const imageUrl = photos[seed.id];
-  if (!imageUrl) throw new Error(`Missing photo for product ${seed.id}`);
-  return { ...seed, imageUrl };
-});
 
 export const roasts: readonly Roast[] = ['light', 'medium', 'dark'];
 

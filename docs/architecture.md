@@ -79,15 +79,17 @@ sequenceDiagram
 
 ## Failure isolation
 
-Each remote renders inside a `RemoteBoundary` (Suspense + error boundary):
+Each remote renders through `Remote` (an error boundary around Suspense and the lazy
+remote module):
 
 - **Loading** shows "Loading Catalog…", **failure** shows "Catalog is unavailable right
   now" with a _Try again_ button. Header, footer and other routes keep working.
 - The headless `CartRuntime` fails **silently**; the shell then announces
   `cart:unavailable` and keeps answering sync requests with it, so the catalog disables
   "Add to cart" with an explanation even if it mounts later.
-- Lazy remote components are cached outside React state, so a failing remote is
-  requested once (not in a loop) and again only when the user retries.
+- The lazy component is kept in the boundary's state, which commits while the remote
+  is still loading, so a failing remote is requested once (not in a loop) and again
+  only when the user retries.
 - Module Federation runs with `shareStrategy: 'loaded-first'`. The default
   (`version-first`) fetches every remote's manifest while the host boots, so one
   unreachable remote would reject the bootstrap and blank the page before any boundary
@@ -108,7 +110,7 @@ After a remote is released on its own, only its entry changes.
 
 `reviews` is built with **Vite** (`@module-federation/vite`), the other three apps with
 Rspack. The product page (`/product/:id`) is composed by the shell from two remotes:
-catalog's `ProductPage` and, in its own `RemoteBoundary`, reviews' `ProductReviews`.
+catalog's `ProductPage` and, in its own `Remote`, reviews' `ProductReviews`.
 Neither remote knows about the other; reviews reads the product id from the shared
 router.
 
