@@ -172,6 +172,12 @@ jobs:
             echo "To release it, in Zephyr: shell → DevOps → Environments → production →"
             echo "Configuration → Value = this shell version → Publish changes, then"
             echo "Dependencies → pick the same remote versions → Save Changes."
+            echo
+            echo "Then check that production serves it:"
+            echo
+            echo '```bash'
+            echo "gh workflow run verify-promotion.yml -f candidate=$SHELL_URL"
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4

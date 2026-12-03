@@ -1,0 +1,98 @@
+name: Verify promotion
+
+# Run after promoting a release candidate in the Zephyr dashboard. Promotion itself
+# stays in the dashboard (Zephyr has no public API for environments, and an
+# environment that follows a tag can record a new version while its URL still serves
+# the old one: docs/adr/0004-release-candidates-previews-vite-remote.md). This
+# workflow proves the result instead: the environment URL serves the candidate, and
+# the Playwright suite passes against it.
+#
+#   gh workflow run verify-promotion.yml -f candidate=<release candidate shell URL>
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Release candidate shell URL (from the "Verify release candidate" run summary)
+        required: true
+        type: string
+      environment-url:
+        description: Environment URL that should now serve it
+        required: true
+        type: string
+        default: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app
+      wait-seconds:
+        description: How long to wait for the environment URL to serve the candidate
+        required: true
+        type: string
+        default: '600'
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-promotion
+  cancel-in-progress: true
+
+jobs:
+  serves-candidate:
+    name: Environment serves the candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      # Inputs go through env, never into the script text.
+      - run: node tools/scripts/promotion-check.mjs "$CANDIDATE" "$ENVIRONMENT_URL" "$WAIT_SECONDS"
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+          ENVIRONMENT_URL: ${{ inputs.environment-url }}
+          WAIT_SECONDS: ${{ inputs.wait-seconds }}
+
+  e2e:
+    name: End-to-end on the environment
+    needs: serves-candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm nx e2e shell-e2e --skip-nx-cache --output-style=static
+        env:
+          E2E_BASE_URL: ${{ inputs.environment-url }}
+
+      - name: Summary
+        if: always()
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+          ENVIRONMENT_URL: ${{ inputs.environment-url }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "## Promotion"
+            echo
+            echo "<$ENVIRONMENT_URL> serves <$CANDIDATE> · e2e: **$OUTCOME**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-promotion
+          path: apps/shell-e2e/playwright-report
+          retention-days: 7

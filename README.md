@@ -98,7 +98,8 @@ through URLs in code, via a `main` tag that only CI builds of `main` match.
 - **Every merge to `main`** uploads the changed remotes and a **release candidate**
   shell that pins them; the full Playwright suite then runs against it on Zephyr.
 - **Releasing** is a Zephyr environment change (`production`): promote a green
-  candidate, or roll back, without a rebuild.
+  candidate, or roll back, without a rebuild. `verify-promotion.yml` then checks
+  that the environment serves exactly that candidate and runs Playwright against it.
 
 Step by step, including the first deploy and troubleshooting:
 [docs/deployment.md](docs/deployment.md).
