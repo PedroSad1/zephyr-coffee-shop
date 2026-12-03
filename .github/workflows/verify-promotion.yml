@@ -44,9 +44,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Plain Node, no install. setup-node@v5 would otherwise enable the pnpm cache
+      # (package.json declares packageManager) and fail: pnpm is not set up here.
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
 
       # Inputs go through env, never into the script text.
       - run: node tools/scripts/promotion-check.mjs "$CANDIDATE" "$ENVIRONMENT_URL" "$WAIT_SECONDS"
