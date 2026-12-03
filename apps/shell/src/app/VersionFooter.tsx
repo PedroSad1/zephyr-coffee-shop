@@ -2,7 +2,7 @@ import { emit, subscribe, type AppVersion } from '@coffee/contracts';
 import { useEffect, useState } from 'react';
 import { useFallbackRemotes } from './fallback-status';
 
-const ORDER = ['shell', 'catalog', 'cart', 'reviews'];
+const ORDER = ['shell', 'catalog', 'cart', 'checkout', 'reviews'];
 const rank = (app: string) => {
   const index = ORDER.indexOf(app);
   return index === -1 ? ORDER.length : index;
@@ -32,7 +32,7 @@ export function VersionFooter() {
   return (
     <ul
       aria-label="Running versions"
-      className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs text-stone-400"
+      className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs text-stone-600"
     >
       {entries.map(({ app, commit, builtAt, zephyrBuild }) => (
         <li key={app} title={builtAt ? `Built ${builtAt}` : undefined}>

@@ -8,6 +8,8 @@ export type {
   CartEventMap,
   CartLine,
   CartSummary,
+  CheckoutEventMap,
+  CompletedOrder,
   Product,
   Roast,
   ShopEventMap,

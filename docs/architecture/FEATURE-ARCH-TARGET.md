@@ -24,12 +24,13 @@
 
 ## 2. Features
 
-| #   | Feature   | Where          | Domain                                        | Signal                               |
-| --- | --------- | -------------- | --------------------------------------------- | ------------------------------------ |
-| 1   | `catalog` | `apps/catalog` | Browse coffees, filter by roast, product page | routes `/`, `/product/:id`; exposes  |
-| 2   | `cart`    | `apps/cart`    | Cart state, persistence, cart page, checkout  | route `/cart`; exposes `CartRuntime` |
-| 3   | `reviews` | `apps/reviews` | Customer reviews under a product              | exposes `./ProductReviews`           |
-| —   | app layer | `apps/shell`   | Layout, routing, remote loading and isolation | the host                             |
+| #   | Feature    | Where           | Domain                                         | Signal                               |
+| --- | ---------- | --------------- | ---------------------------------------------- | ------------------------------------ |
+| 1   | `catalog`  | `apps/catalog`  | Browse coffees, filter by roast, product page  | routes `/`, `/product/:id`; exposes  |
+| 2   | `cart`     | `apps/cart`     | Cart state, persistence, cart page             | route `/cart`; exposes `CartRuntime` |
+| 4   | `checkout` | `apps/checkout` | Shipping, delivery, review, order confirmation | route `/checkout`; ADR 0005          |
+| 3   | `reviews`  | `apps/reviews`  | Customer reviews under a product               | exposes `./ProductReviews`           |
+| —   | app layer  | `apps/shell`    | Layout, routing, remote loading and isolation  | the host                             |
 
 The feature list was taken as ground truth from the existing deployables (the skill's
 rule for projects that are already feature-based), not re-derived.
@@ -80,11 +81,12 @@ test-integration-at-app-layer.
 A feature's public API is its **federated exposes**. Nothing else in a remote can be
 imported from outside, because apps cannot import apps (§5).
 
-| Feature   | Exposes                          |
-| --------- | -------------------------------- |
-| `catalog` | `./CatalogPage`, `./ProductPage` |
-| `cart`    | `./CartPage`, `./CartRuntime`    |
-| `reviews` | `./ProductReviews`               |
+| Feature    | Exposes                          |
+| ---------- | -------------------------------- |
+| `catalog`  | `./CatalogPage`, `./ProductPage` |
+| `cart`     | `./CartPage`, `./CartRuntime`    |
+| `reviews`  | `./ProductReviews`               |
+| `checkout` | `./CheckoutPage`                 |
 
 Shared libraries list their exports by name in `src/index.ts`:
 
@@ -111,15 +113,16 @@ name-descriptive-exports.
 
 Read row → column.
 
-|                       | contracts | ui        | data      | shell     | catalog    | cart       | reviews   |
-| --------------------- | --------- | --------- | --------- | --------- | ---------- | ---------- | --------- |
-| **contracts**         | —         | forbidden | forbidden | forbidden | forbidden  | forbidden  | forbidden |
-| **ui**                | forbidden | —         | forbidden | forbidden | forbidden  | forbidden  | forbidden |
-| **data**              | allowed   | forbidden | —         | forbidden | forbidden  | forbidden  | forbidden |
-| **shell** (app layer) | allowed   | allowed   | allowed   | —         | via app    | via app    | via app   |
-| **catalog**           | allowed   | allowed   | allowed   | forbidden | —          | via events | forbidden |
-| **cart**              | allowed   | allowed   | allowed   | forbidden | via events | —          | forbidden |
-| **reviews**           | allowed   | allowed   | allowed   | forbidden | forbidden  | forbidden  | —         |
+|                       | contracts | ui        | data      | shell     | catalog    | cart       | reviews   | checkout   |
+| --------------------- | --------- | --------- | --------- | --------- | ---------- | ---------- | --------- | ---------- |
+| **contracts**         | —         | forbidden | forbidden | forbidden | forbidden  | forbidden  | forbidden | forbidden  |
+| **ui**                | forbidden | —         | forbidden | forbidden | forbidden  | forbidden  | forbidden | forbidden  |
+| **data**              | allowed   | forbidden | —         | forbidden | forbidden  | forbidden  | forbidden | forbidden  |
+| **shell** (app layer) | allowed   | allowed   | allowed   | —         | via app    | via app    | via app   | via app    |
+| **catalog**           | allowed   | allowed   | allowed   | forbidden | —          | via events | forbidden | forbidden  |
+| **cart**              | allowed   | allowed   | allowed   | forbidden | via events | —          | forbidden | via events |
+| **reviews**           | allowed   | allowed   | allowed   | forbidden | forbidden  | forbidden  | —         | forbidden  |
+| **checkout**          | allowed   | allowed   | forbidden | forbidden | forbidden  | via events | forbidden | —          |
 
 "via app" means the shell loads the feature's exposes through Module Federation. ESLint
 enforces it with `@nx/enforce-module-boundaries`: `type:app` may depend only on `type:lib`
@@ -130,12 +133,13 @@ bound-feature-isolation, bound-event-based-communication.
 
 ## 6. State and data ownership
 
-| Feature   | Owns                                                | Consumes                                       |
-| --------- | --------------------------------------------------- | ---------------------------------------------- |
-| `catalog` | roast filter (URL), cart availability (from events) | `products`, `cart:updated`, `cart:unavailable` |
-| `cart`    | **all cart state** (reducer + `localStorage`)       | `cart:add`, `cart:sync-request`                |
-| `reviews` | its review data                                     | `findProduct`, route param `id`                |
-| shell     | cart summary for the header, remote failure state   | `cart:updated`, `app:version`                  |
+| Feature    | Owns                                                | Consumes                                       |
+| ---------- | --------------------------------------------------- | ---------------------------------------------- |
+| `catalog`  | roast filter (URL), cart availability (from events) | `products`, `cart:updated`, `cart:unavailable` |
+| `cart`     | **all cart state** (reducer + `localStorage`)       | `cart:add`, `cart:sync-request`                |
+| `reviews`  | its review data                                     | `findProduct`, route param `id`                |
+| `checkout` | shipping form, delivery choice, placed order        | `cart:updated` (lines), `cart:unavailable`     |
+| shell      | cart summary for the header, remote failure state   | `cart:updated`, `app:version`                  |
 
 No global store. State that two features need crosses as events, never by import.
 
@@ -197,6 +201,7 @@ fcomp-error-boundaries.
 
 ## 11. Change log
 
-| Date       | Change                                                               |
-| ---------- | -------------------------------------------------------------------- |
-| 2026-12-03 | Initial blueprint; steps 1–4 applied (`feature-arch` + `mf` skills). |
+| Date       | Change                                                                      |
+| ---------- | --------------------------------------------------------------------------- |
+| 2026-12-03 | Initial blueprint; steps 1–4 applied (`feature-arch` + `mf` skills).        |
+| 2026-12-03 | `checkout` remote added (ADR 0005); it talks to `cart` only through events. |

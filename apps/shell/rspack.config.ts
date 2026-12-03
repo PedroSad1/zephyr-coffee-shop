@@ -8,6 +8,7 @@ const appDir = path.dirname(fileURLToPath(import.meta.url));
 const DEV_REMOTES = {
   catalog: 'http://localhost:8101',
   cart: 'http://localhost:8102',
+  checkout: 'http://localhost:8104',
   // Built with Vite (@module-federation/vite); the manifest tells the runtime its
   // entry is an ES module.
   reviews: 'http://localhost:8103',

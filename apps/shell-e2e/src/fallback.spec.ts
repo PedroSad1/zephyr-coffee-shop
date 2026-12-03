@@ -25,10 +25,10 @@ test.describe('when the pinned cart version fails to load', () => {
       .getByRole('button', { name: 'Add to cart' })
       .click();
     await expect(
-      page.getByRole('link', { name: 'Cart, 1 items' }),
+      page.getByRole('link', { name: 'Cart 1 items' }),
     ).toBeVisible();
 
-    await page.getByRole('link', { name: 'Cart, 1 items' }).click();
+    await page.getByRole('link', { name: 'Cart 1 items' }).click();
     await expect(
       page.getByRole('heading', { name: 'Your cart' }),
     ).toBeVisible();

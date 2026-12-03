@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { useReportCartUnavailable } from './cart-availability';
 import { Header } from './Header';
 import { NotFoundPage } from './NotFoundPage';
+import { usePreloadOnIntent } from './preload';
 import { Remote } from './Remote';
 import type { RemoteModules } from './remotes';
 import { VersionFooter } from './VersionFooter';
@@ -15,10 +16,12 @@ export interface AppProps {
 
 export function App({ remotes }: AppProps) {
   const onCartRuntimeError = useReportCartUnavailable();
+  // Hovering or focusing a link starts loading the remotes of its route.
+  const preloadOnIntent = usePreloadOnIntent(remotes);
   useEffect(() => announceVersion(currentAppVersion()), []);
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen" {...preloadOnIntent}>
       {/* Headless: owns cart state and answers cart events on every route. */}
       <Remote
         name="Cart runtime"
@@ -56,6 +59,16 @@ export function App({ remotes }: AppProps) {
           <Route
             path="/cart"
             element={<Remote key="cart" name="Cart" load={remotes.CartPage} />}
+          />
+          <Route
+            path="/checkout"
+            element={
+              <Remote
+                key="checkout"
+                name="Checkout"
+                load={remotes.CheckoutPage}
+              />
+            }
           />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
