@@ -13,9 +13,10 @@ export interface CartPageProps {
 const linkClass = 'text-brand font-medium underline';
 
 export default function CartPage({ store = getCartStore() }: CartPageProps) {
-  const { lines } = useCartState(store);
+  const cart = useCartState(store);
+  const { lines } = cart;
+  const { totalCents } = selectSummary(cart);
   const [confirmedTotal, setConfirmedTotal] = useState<number | null>(null);
-  const { totalCents } = selectSummary({ lines });
 
   if (confirmedTotal !== null) {
     return (

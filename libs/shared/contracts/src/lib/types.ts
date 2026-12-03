@@ -34,12 +34,7 @@ export interface CartSummary {
  */
 export interface CartEventMap {
   /** Catalog → cart: add a product. */
-  'cart:add': {
-    productId: string;
-    name: string;
-    priceCents: number;
-    quantity: number;
-  };
+  'cart:add': CartLine;
   /** Cart → anyone: the cart changed (also sent on start and on sync request). */
   'cart:updated': CartSummary;
   /** Anyone → cart: please re-send `cart:updated` (late subscribers). */
@@ -71,8 +66,6 @@ export interface AppEventMap {
 export type ShopEventMap = CartEventMap & AppEventMap;
 
 export type ShopEventName = keyof ShopEventMap;
-
-export type CartEventName = keyof CartEventMap;
 
 export const CART_QUANTITY_MIN = 1;
 export const CART_QUANTITY_MAX = 99;

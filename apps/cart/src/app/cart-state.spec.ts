@@ -52,6 +52,23 @@ describe('cartReducer', () => {
     expect(state.lines).toEqual([]);
   });
 
+  it('treats a non-numeric quantity as "nothing to add" and "remove"', () => {
+    const start = cartReducer(emptyCart, { type: 'add', line: yirgacheffe });
+    expect(
+      cartReducer(start, {
+        type: 'add',
+        line: { ...yirgacheffe, quantity: Number.NaN },
+      }),
+    ).toBe(start);
+    expect(
+      cartReducer(start, {
+        type: 'setQuantity',
+        productId: yirgacheffe.productId,
+        quantity: Number.NaN,
+      }).lines,
+    ).toEqual([]);
+  });
+
   it('removes the line when quantity is set to 0', () => {
     const start: CartState = { lines: [yirgacheffe, kenya] };
     const state = cartReducer(start, {
