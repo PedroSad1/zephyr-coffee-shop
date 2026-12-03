@@ -52,7 +52,7 @@ flowchart LR
 | UI            | React 19, React Router 7, Tailwind CSS v4, a small shared design system        |
 | Language      | TypeScript, strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`)        |
 | Tests         | Vitest + Testing Library (unit/component), Playwright (end to end)             |
-| Quality gates | ESLint (Nx module boundaries, jsx-a11y, react-hooks), Prettier, `tsc`          |
+| Quality gates | ESLint (module boundaries, jsx-a11y), Prettier, `tsc`, axe, Lighthouse CI      |
 | CI/CD         | GitHub Actions: PR previews on Zephyr, tested release candidate on every merge |
 
 ## Quick start

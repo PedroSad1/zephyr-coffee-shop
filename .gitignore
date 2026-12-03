@@ -71,3 +71,4 @@ test-results
 .agents/
 AGENTS.md
 CLAUDE.md
+.lighthouseci/

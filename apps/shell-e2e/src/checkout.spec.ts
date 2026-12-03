@@ -12,7 +12,7 @@ test.describe('checkout', () => {
     await page.goto('/product/house-espresso');
     await page.getByRole('button', { name: 'Add to cart' }).click();
     await expect(
-      page.getByRole('link', { name: 'Cart, 1 items' }),
+      page.getByRole('link', { name: 'Cart 1 items' }),
     ).toBeVisible();
 
     await page.goto('/checkout');

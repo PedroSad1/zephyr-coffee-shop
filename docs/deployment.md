@@ -131,7 +131,18 @@ change gets tested in the exact combination that would ship.
 4. [`zephyr-preview-environment-action`](https://github.com/ZephyrCloudIO/zephyr-preview-environment-action)
    posts one comment on the PR with the links, updates it on every push and removes the
    preview environments when the PR closes.
-5. Runs the Playwright suite against the preview.
+5. Runs the Playwright suite against the preview, including the axe accessibility
+   checks.
+6. Runs Lighthouse on the home and product pages (3 runs each, desktop) and asserts the
+   budgets in [`lighthouserc.json`](../lighthouserc.json): accessibility ≥ 0.95, best
+   practices ≥ 0.9 and SEO ≥ 0.9 fail the job; performance < 0.8 and more than 450 kB
+   of script only warn, because timings on a shared runner are noisy. The reports are
+   attached to the run as the `lighthouse-preview` artifact, not uploaded to public
+   storage.
+
+The budgets were set from production measurements (performance 0.84 / 0.92,
+accessibility 0.96, best practices 0.96, SEO 1.0; about 260 kB of script), so they catch
+a regression without failing on today's numbers.
 
 Previews never reach `main`: main builds resolve remotes only through the `main` tag.
 Pull requests from forks are skipped, because they cannot read the Zephyr token.

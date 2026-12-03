@@ -96,3 +96,27 @@ jobs:
           name: playwright-report-preview
           path: apps/shell-e2e/playwright-report
           retention-days: 7
+
+      # Budgets live in lighthouserc.json: accessibility, best practices and SEO fail
+      # the job; performance only warns, since a shared runner's timings are noisy.
+      - name: Lighthouse against the preview
+        if: github.event.action != 'closed'
+        run: |
+          npx --yes @lhci/cli@0.16.1 collect \
+            --url="$PREVIEW_URL/" --url="$PREVIEW_URL/product/house-espresso"
+          npx --yes @lhci/cli@0.16.1 assert
+        env:
+          PREVIEW_URL: ${{ steps.shell.outputs.url }}
+
+      # Kept with the run, not posted to public temporary storage.
+      - name: Save the Lighthouse reports
+        if: always() && github.event.action != 'closed'
+        run: npx --yes @lhci/cli@0.16.1 upload || true
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event.action != 'closed'
+        with:
+          name: lighthouse-preview
+          path: .lighthouseci
+          if-no-files-found: ignore
+          retention-days: 14

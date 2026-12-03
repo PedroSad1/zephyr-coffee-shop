@@ -159,6 +159,28 @@ build number parsed from the URL the app was served from (`…-8-cart-…` → `
 shell footer lists them, e.g. `shell #18 · 84a2215  catalog #14 · 2aca7d9  cart #13 · 2aca7d9  reviews #16 · 84a2215`.
 After a remote is released on its own, only its entry changes.
 
+## Loading remotes before the click
+
+A route's remotes are fetched when the user shows intent: the pointer reaches an
+internal link or keyboard focus lands on it.
+[`preload.ts`](../apps/shell/src/app/preload.ts) maps the link's path to the remotes that
+route renders (`/product/:id` → `ProductPage` and `ProductReviews`) and calls their
+loaders once. The route's own lazy `import()` then resolves from the same module cache,
+so on a typical hover the remote's chunks have arrived by the time the click lands. A
+failed preload is ignored: the route loads again on navigation and reports the error in
+its own boundary. `preload.spec.ts` checks in a real browser that hovering **Cart**
+requests the cart's chunk before any click.
+
+## Accessibility
+
+`accessibility.spec.ts` runs axe (WCAG 2.1 A and AA) on the catalog, a product with
+reviews, the cart, checkout with validation errors and the page shown when a remote is
+down. It found two real issues, both fixed: the footer's grey text was below 4.5:1
+contrast, and the cart link's `aria-label` ("Cart, 4 items") did not contain its visible
+text, which breaks voice control (it now reads "Cart 4 items" from the visible text and a
+visually hidden "items"). Lighthouse checks the deployed preview again (see
+[deployment](deployment.md#pull-request-previews)).
+
 ## Mixing bundlers
 
 `reviews` is built with **Vite** (`@module-federation/vite`), the other three apps with
