@@ -4,6 +4,11 @@ declare module 'catalog/*' {
   const Component: ComponentType;
   export default Component;
 }
+declare module 'reviews/*' {
+  import type { ComponentType } from 'react';
+  const Component: ComponentType;
+  export default Component;
+}
 declare module 'cart/*' {
   import type { ComponentType } from 'react';
   const Component: ComponentType;

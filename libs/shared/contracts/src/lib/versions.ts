@@ -40,15 +40,19 @@ export function zephyrBuildNumber(
   return match?.[1] ? Number(match[1]) : undefined;
 }
 
-/** The version of the app this code was bundled into. */
-export function currentAppVersion(): AppVersion {
+/**
+ * The version of the app this code was bundled into. Rspack bundles find where they
+ * were served from on their own; Vite bundles pass `import.meta.url`.
+ */
+export function currentAppVersion(servedFromUrl?: string): AppVersion {
   const build =
     typeof __APP_BUILD__ === 'undefined'
       ? { app: 'unknown', commit: 'dev', builtAt: '' }
       : __APP_BUILD__;
   const publicPath =
     typeof __webpack_public_path__ === 'string' ? __webpack_public_path__ : '/';
-  const servedFrom = new URL(publicPath, window.location.href).href;
+  const servedFrom =
+    servedFromUrl ?? new URL(publicPath, window.location.href).href;
   const zephyrBuild = zephyrBuildNumber(servedFrom, build.app);
   return zephyrBuild === undefined ? build : { ...build, zephyrBuild };
 }

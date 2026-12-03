@@ -1,6 +1,6 @@
 # Architecture
 
-Bean & Brew is a small specialty-coffee shop split into three independently deployable
+Bean & Brew is a small specialty-coffee shop split into four independently deployable
 micro-frontends that are composed at runtime with **Module Federation** and hosted on
 **Zephyr Cloud**.
 
@@ -10,6 +10,7 @@ flowchart LR
     Shell["shell (host)<br/>layout · routing · header"]
     Catalog["catalog (remote)<br/>CatalogPage · ProductPage"]
     Cart["cart (remote)<br/>CartPage · CartRuntime"]
+    Reviews["reviews (remote, Vite)<br/>ProductReviews"]
     Bus(("window<br/>CustomEvents"))
   end
   Zephyr[("Zephyr Cloud<br/>immutable versions + tags")]
@@ -17,6 +18,7 @@ flowchart LR
   Zephyr -- "mf-manifest.json (resolved version)" --> Shell
   Shell -- "import('catalog/…')" --> Catalog
   Shell -- "import('cart/…')" --> Cart
+  Shell -- "import('reviews/…')" --> Reviews
   Catalog -- "cart:add" --> Bus
   Bus -- "cart:add / cart:sync-request" --> Cart
   Cart -- "cart:updated" --> Bus
@@ -30,10 +32,11 @@ flowchart LR
 | `apps/shell` (host)     | Page layout, routing, header cart counter, failure isolation of remotes     | –                                          |
 | `apps/catalog`          | Product list, roast filter (URL `?roast=`), product detail, "Add to cart"   | `./CatalogPage`, `./ProductPage`           |
 | `apps/cart`             | **The only owner of cart state**: reducer, persistence, cart page, checkout | `./CartPage`, `./CartRuntime` (headless)   |
+| `apps/reviews` (Vite)   | Customer reviews of a product, shown under the product page                 | `./ProductReviews`                         |
 | `libs/shared/contracts` | Domain types and the typed event contract                                   | `emit`, `subscribe`, `CartEventMap`, types |
 | `libs/shared/data`      | Static catalog data (no backend)                                            | `products`, `findProduct`, `roasts`        |
 | `libs/shared/ui`        | Design system: tokens, `Button`, `Card`, `Badge`, `Price`, `EmptyState`     | components, `formatPrice`, `theme.css`     |
-| `tools/rspack`          | One Rspack + Module Federation config used by all three apps                | `createAppConfig`                          |
+| `tools/rspack`          | One Rspack + Module Federation config used by the three Rspack apps         | `createAppConfig`                          |
 
 Rules enforced by ESLint (`@nx/enforce-module-boundaries`): apps may import only shared
 libraries (`type:lib`) and build tooling (`type:tooling`), never each other. The only
@@ -94,11 +97,34 @@ Each remote renders inside a `RemoteBoundary` (Suspense + error boundary):
 
 ## Running versions
 
-Each app reports the build it is running: the shared Rspack config injects its name,
-short commit and build time (`DefinePlugin`), and `currentAppVersion()` adds the Zephyr
+Each app reports the build it is running: the build injects its name, short commit
+and build time (`DefinePlugin` in Rspack, `define` in Vite, both from
+`tools/rspack/build-info.ts`), and `currentAppVersion()` adds the Zephyr
 build number parsed from the URL the app was served from (`…-8-cart-…` → `#8`). The
-shell footer lists them, e.g. `shell #9 · 8e8f2f3  catalog #7 · c665903  cart #8 · e6a258d`.
+shell footer lists them, e.g. `shell #18 · 84a2215  catalog #14 · 2aca7d9  cart #13 · 2aca7d9  reviews #16 · 84a2215`.
 After a remote is released on its own, only its entry changes.
+
+## Mixing bundlers
+
+`reviews` is built with **Vite** (`@module-federation/vite`), the other three apps with
+Rspack. The product page (`/product/:id`) is composed by the shell from two remotes:
+catalog's `ProductPage` and, in its own `RemoteBoundary`, reviews' `ProductReviews`.
+Neither remote knows about the other; reviews reads the product id from the shared
+router.
+
+What makes this work:
+
+- The remote's `mf-manifest.json` declares its entry as an ES module, so the Rspack
+  host loads it with `import()` instead of a script tag. Locally the shell points at
+  `reviews@http://localhost:8103/mf-manifest.json`; in production Zephyr rewrites it.
+- Same federation name (`reviews`) in the Vite config, the shell's remotes,
+  `zephyr:dependencies` and the package name.
+- Same singletons and version ranges as the Rspack apps, so React and the router
+  are shared across bundlers: one React on the page, one router context.
+- Chunks are emitted with relative URLs (`renderBuiltUrl`), so they load from the
+  remote's own origin.
+- Vite bundles have no webpack public path; `ProductReviews` passes `import.meta.url`
+  to `currentAppVersion()` so its footer entry still shows the Zephyr build number.
 
 ## Shared dependencies
 

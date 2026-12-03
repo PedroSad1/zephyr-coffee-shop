@@ -1,7 +1,7 @@
 import { emit, subscribe, type AppVersion } from '@coffee/contracts';
 import { useEffect, useState } from 'react';
 
-const ORDER = ['shell', 'catalog', 'cart'];
+const ORDER = ['shell', 'catalog', 'cart', 'reviews'];
 const rank = (app: string) => {
   const index = ORDER.indexOf(app);
   return index === -1 ? ORDER.length : index;

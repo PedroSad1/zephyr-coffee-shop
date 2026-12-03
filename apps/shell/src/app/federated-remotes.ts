@@ -1,7 +1,7 @@
 import type { RemoteModules } from './remotes';
 
 /**
- * Real loaders. `catalog` and `cart` are Module Federation remotes declared in
+ * Real loaders. `catalog`, `cart` and `reviews` are Module Federation remotes declared in
  * rspack.config.ts; Zephyr resolves them to deployed versions at build time.
  */
 export const federatedRemotes: RemoteModules = {
@@ -9,4 +9,5 @@ export const federatedRemotes: RemoteModules = {
   ProductPage: () => import('catalog/ProductPage'),
   CartPage: () => import('cart/CartPage'),
   CartRuntime: () => import('cart/CartRuntime'),
+  ProductReviews: () => import('reviews/ProductReviews'),
 };

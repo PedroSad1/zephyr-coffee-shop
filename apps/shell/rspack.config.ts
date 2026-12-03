@@ -11,5 +11,8 @@ export default createAppConfig({
   remotes: {
     catalog: 'catalog@http://localhost:8101/mf-manifest.json',
     cart: 'cart@http://localhost:8102/mf-manifest.json',
+    // Built with Vite (@module-federation/vite); the manifest tells the runtime its
+    // entry is an ES module.
+    reviews: 'reviews@http://localhost:8103/mf-manifest.json',
   },
 });

@@ -48,9 +48,15 @@ export function App({ remotes }: AppProps) {
           <Route
             path="/product/:id"
             element={
-              <RemoteBoundary key="product-page" name="Catalog">
-                <RemoteSlot load={remotes.ProductPage} />
-              </RemoteBoundary>
+              <>
+                <RemoteBoundary key="product-page" name="Catalog">
+                  <RemoteSlot load={remotes.ProductPage} />
+                </RemoteBoundary>
+                {/* A second remote, built with Vite, on the same page. */}
+                <RemoteBoundary key="product-reviews" name="Reviews">
+                  <RemoteSlot load={remotes.ProductReviews} />
+                </RemoteBoundary>
+              </>
             }
           />
           <Route

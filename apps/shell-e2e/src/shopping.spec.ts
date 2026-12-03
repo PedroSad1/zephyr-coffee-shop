@@ -82,6 +82,15 @@ test.describe('shopping flow', () => {
     ).toBeVisible();
   });
 
+  test('the product page shows reviews from the Vite-built remote', async ({
+    page,
+  }) => {
+    await page.goto('/product/house-espresso');
+    const reviews = page.getByRole('region', { name: 'Customer reviews' });
+    await expect(reviews.getByRole('article')).toHaveCount(3);
+    await expect(reviews).toContainText('4 out of 5');
+  });
+
   test('unknown routes and products show friendly pages', async ({ page }) => {
     await page.goto('/product/does-not-exist');
     await expect(
@@ -98,9 +107,10 @@ test.describe('shopping flow', () => {
 test('the footer shows the build every micro-frontend is running', async ({
   page,
 }) => {
-  await page.goto('/');
+  // A product page mounts every remote, so all four announce their build.
+  await page.goto('/product/house-espresso');
   const versions = page.getByRole('list', { name: 'Running versions' });
-  for (const app of ['shell', 'catalog', 'cart']) {
+  for (const app of ['shell', 'catalog', 'cart', 'reviews']) {
     await expect(
       versions.getByRole('listitem').filter({ hasText: app }),
     ).toHaveCount(1);
