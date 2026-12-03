@@ -11,7 +11,7 @@ micro-frontends**, composed at runtime with **Module Federation** and deployed w
 The micro-frontends never import each other. They talk through a **typed browser event
 contract**, so each one can be built, tested and released on its own.
 
-**Live:** <https://sadrabelo-6-shell-zephyr-coffee-shop-pedrosad1-77ba65f67-ze.zephyrcloud.app>
+**Live:** <https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app> (Zephyr environment `production`)
 
 ```mermaid
 flowchart LR

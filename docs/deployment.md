@@ -85,18 +85,28 @@ so Nx does not consider it affected.
 ## Releasing a remote without rebuilding the shell
 
 A shell build pins the remote versions it resolved. To change which remote version the
-public URL serves without rebuilding the shell, use a **Zephyr environment**:
+public URL serves without rebuilding the shell, use a **Zephyr environment**. This repo
+has one, `production`, with a stable URL:
 
-1. Dashboard → the `shell` application → **Environments** → create `production`.
-2. Point the environment at a shell version. Its remote dependencies can be overridden
-   per environment: select the new `cart` version and save. The environment URL now
-   serves the new cart; no build ran.
-3. **Rollback** is the same action: select the previous `cart` version in the
-   environment. Versions are immutable, so the old one is exactly what shipped before.
+<https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app>
 
-Use the environment URL as the "production" link once it exists. Dashboard labels
-change between Zephyr releases; the concept (an environment that maps each dependency to
-a chosen version) is what matters.
+Environment URLs follow `<environment>-<app>-<repository>-<owner>-ze.zephyrcloud.app`.
+
+How it was set up (dashboard, `shell` application → **DevOps** → **Environments** →
+**New Environment**):
+
+1. **Environment name** `production`.
+2. **Environment conditions**: **Channel** `Version`, **Value** the shell version to
+   serve (e.g. `0.0.0-feat/coffee-shop.sadrabelo.6`). Channel `Tag` instead makes the
+   environment follow a tag and update automatically when the tag moves.
+3. **Create environment**.
+
+To release a new remote version, open the environment → **Dependencies** tab
+("Resolved Remote Dependencies"), expand `cart`, pick the new version in **Search
+versions…** and publish. The environment URL then serves the new cart; no build ran.
+
+**Rollback** is the same action with the previous version. Versions are immutable, so
+the old one is exactly what shipped before.
 
 ## Verifying a deployment
 
