@@ -145,5 +145,7 @@ jobs:
         with:
           name: lighthouse-preview
           path: .lighthouseci
+          # A dot-directory: upload-artifact skips those unless told otherwise.
+          include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
