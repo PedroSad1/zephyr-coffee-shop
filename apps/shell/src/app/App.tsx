@@ -65,8 +65,6 @@ export function App({ remotes }: AppProps) {
         </Routes>
       </main>
       <footer className="border-t border-stone-200 py-6 text-center text-sm text-stone-500">
-        Bean &amp; Brew is a demo of Module Federation micro-frontends deployed
-        with Zephyr Cloud.
         <VersionFooter />
       </footer>
     </div>

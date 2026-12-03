@@ -30,7 +30,7 @@ export function VersionFooter() {
   return (
     <ul
       aria-label="Running versions"
-      className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs text-stone-400"
+      className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-xs text-stone-400"
     >
       {entries.map(({ app, commit, builtAt, zephyrBuild }) => (
         <li key={app} title={builtAt ? `Built ${builtAt}` : undefined}>
