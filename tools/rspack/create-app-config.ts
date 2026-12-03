@@ -49,6 +49,8 @@ export function createAppConfig({
   return defineConfig(async (_env, argv): Promise<RspackOptions> => {
     const isDev = argv.mode !== 'production';
     const isRemote = exposes !== undefined;
+    // One value per build: compiled in (DefinePlugin) and emitted as version.json.
+    const build = appBuildDefine(name);
 
     const options: RspackOptions = {
       context: appDir,
@@ -130,7 +132,19 @@ export function createAppConfig({
         }),
         // Read by currentAppVersion() in @coffee/contracts, so each app can report the
         // build it is running (shown in the shell footer).
-        new rspack.DefinePlugin({ __APP_BUILD__: appBuildDefine(name) }),
+        new rspack.DefinePlugin({ __APP_BUILD__: build }),
+        // The same facts as a file next to the bundle, so a page can ask which build is
+        // deployed now and compare it with the one it runs (the shell's update banner).
+        {
+          apply(compiler: rspack.Compiler) {
+            compiler.hooks.thisCompilation.tap('VersionJson', (compilation) => {
+              compilation.emitAsset(
+                'version.json',
+                new compiler.webpack.sources.RawSource(build),
+              );
+            });
+          },
+        },
         new ModuleFederationPlugin({
           name,
           ...(isRemote ? { filename: 'remoteEntry.js', exposes } : {}),

@@ -163,7 +163,27 @@ build number parsed from the URL the app was served from (`…-8-cart-…` → `
 shell footer lists them, e.g. `shell #18 · 84a2215  catalog #14 · 2aca7d9  cart #13 · 2aca7d9  reviews #16 · 84a2215`.
 After a remote is released on its own, only its entry changes.
 
-## Loading remotes before the click
+### Tabs opened before a release
+
+A shell already running in a tab keeps its routes in memory, while remotes it loads
+later resolve to the versions production serves now. After a release the two can
+disagree: a new cart links to `/checkout`, a route the old shell does not have. The
+browser can also cause this on its own: the host serves `main.js` with
+`stale-while-revalidate`, so a plain reload may run the previous shell once.
+
+[`update-status.ts`](../apps/shell/src/app/update-status.ts) detects it:
+
+- Every build emits `version.json` with the `{ app, commit, builtAt }` it is compiled
+  with (`tools/rspack/create-app-config.ts`). The shell compares the deployed one with
+  its own, so a stale shell is caught on the first check.
+- Remote versions are compared through the environment's `zephyr-manifest.json`, taking
+  the first one seen as the one the tab runs.
+- It checks on load, when the tab becomes visible again, and every 5 minutes while
+  visible. Locally nothing is deployed and the check stays off.
+
+When production has moved on, a banner offers **Reload**, and "Page not found" explains
+that the page is probably part of a newer version instead of being a dead end (it checks
+immediately when shown).
 
 A route's remotes are fetched when the user shows intent: the pointer reaches an
 internal link or keyboard focus lands on it.
