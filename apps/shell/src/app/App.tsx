@@ -6,6 +6,7 @@ import { Header } from './Header';
 import { NotFoundPage } from './NotFoundPage';
 import { usePreloadOnIntent } from './preload';
 import { Remote } from './Remote';
+import { UpdateBanner } from './UpdateBanner';
 import type { RemoteModules } from './remotes';
 import { VersionFooter } from './VersionFooter';
 
@@ -30,6 +31,7 @@ export function App({ remotes }: AppProps) {
         onError={onCartRuntimeError}
       />
       <Header />
+      <UpdateBanner />
       <main className="mx-auto max-w-6xl px-4 py-8">
         {/*
           Keys: route elements share the same component type, so without them React
