@@ -7,6 +7,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
 
+env:
+  # What the production environment serves; read before each shell build for fallbacks.
+  PRODUCTION_MANIFEST: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json
+
 permissions:
   contents: read
   pull-requests: write
@@ -63,6 +67,7 @@ jobs:
         id: shell
         if: github.event.action != 'closed'
         run: |
+          export REMOTE_FALLBACKS=$(node tools/scripts/remote-fallbacks.mjs "$PRODUCTION_MANIFEST")
           pnpm nx build shell --output-style=static | tee shell-build.log
           url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
           if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi

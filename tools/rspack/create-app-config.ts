@@ -23,7 +23,16 @@ export interface AppConfigOptions {
    * selected by `zephyr:dependencies` in the app's package.json.
    */
   remotes?: Record<string, string>;
+  /**
+   * Module Federation runtime plugins (host only), e.g. the shell's remote fallback.
+   * A function, because a plugin's options can differ between dev and production.
+   */
+  runtimePlugins?: (context: { isDev: boolean }) => RuntimePlugins;
 }
+
+type RuntimePlugins = NonNullable<
+  ConstructorParameters<typeof ModuleFederationPlugin>[0]['runtimePlugins']
+>;
 
 const LOCAL_ORIGIN =
   /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
@@ -35,6 +44,7 @@ export function createAppConfig({
   port,
   exposes,
   remotes,
+  runtimePlugins,
 }: AppConfigOptions) {
   return defineConfig(async (_env, argv): Promise<RspackOptions> => {
     const isDev = argv.mode !== 'production';
@@ -125,6 +135,9 @@ export function createAppConfig({
           name,
           ...(isRemote ? { filename: 'remoteEntry.js', exposes } : {}),
           ...(remotes ? { remotes } : {}),
+          ...(runtimePlugins
+            ? { runtimePlugins: runtimePlugins({ isDev }) }
+            : {}),
           shared: SHARED_SINGLETONS,
           // The default 'version-first' strategy fetches every remote's manifest while the
           // host boots, so one unreachable remote rejects the bootstrap and blanks the whole

@@ -52,9 +52,13 @@ Open the production environment: <https://production-shell-zephyr-coffee-shop-pe
 
 - Same **Dependencies** tab → pick the previous `cart` version → reload: old text is back.
   No build ran.
-- DevTools → block requests to the cart's domain → reload: the catalog still works,
-  "Add to cart" is disabled with an explanation, `/cart` shows a fallback with
-  _Try again_.
+- Open the latest release candidate (its URL is in the `verify-release` summary).
+  DevTools → Network → block the URL of the **cart version it pins** → reload: the cart
+  keeps working, and the footer shows `cart #… · fallback`: the shell loaded the
+  version production serves instead.
+- Block the whole cart domain pattern (`*cart-zephyr-coffee-shop*`) → reload: now the
+  fallback fails too, so the catalog still works, "Add to cart" is disabled with an
+  explanation, and `/cart` shows an error with _Try again_.
 
 ## 6. Close (4:45–5:00)
 
