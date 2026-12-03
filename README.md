@@ -8,6 +8,7 @@ micro-frontends**, composed at runtime with **Module Federation** and deployed w
 - `catalog` (remote) — product list, roast filter, product detail, "Add to cart".
 - `cart` (remote) — the only owner of cart state: persistence, cart page, checkout.
 
+The footer shows the build each one is running, so independent releases are visible.
 The micro-frontends never import each other. They talk through a **typed browser event
 contract**, so each one can be built, tested and released on its own.
 

@@ -94,3 +94,15 @@ test.describe('shopping flow', () => {
     ).toBeVisible();
   });
 });
+
+test('the footer shows the build every micro-frontend is running', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const versions = page.getByRole('list', { name: 'Running versions' });
+  for (const app of ['shell', 'catalog', 'cart']) {
+    await expect(
+      versions.getByRole('listitem').filter({ hasText: app }),
+    ).toHaveCount(1);
+  }
+});

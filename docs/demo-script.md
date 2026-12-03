@@ -38,7 +38,8 @@ Open the production environment: <https://production-shell-zephyr-coffee-shop-pe
 - Actions: CI on the PR, then the `deploy` job on `main`; its log shows **only `cart`** built.
 - Dashboard → `shell` → DevOps → Environments → `production` → **Dependencies** →
   expand `cart` → pick the new version in _Search versions…_ → publish.
-- Reload the environment URL: new cart text, shell untouched.
+- Reload the environment URL: new cart text, shell untouched. The footer shows only
+  the `cart` build number and commit changed.
 
 ## 5. Rollback and resilience (3:45–4:45)
 

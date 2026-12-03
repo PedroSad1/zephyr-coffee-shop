@@ -1,5 +1,14 @@
 import type { Product, Roast } from '@coffee/contracts';
-import { coffeeArt } from './coffee-art';
+import ethiopiaYirgacheffePhoto from '../assets/ethiopia-yirgacheffe.webp';
+import kenyaNyeriAaPhoto from '../assets/kenya-nyeri-aa.webp';
+import colombiaHuilaPhoto from '../assets/colombia-huila.webp';
+import brazilCerradoPhoto from '../assets/brazil-cerrado.webp';
+import guatemalaAntiguaPhoto from '../assets/guatemala-antigua.webp';
+import costaRicaTarrazuPhoto from '../assets/costa-rica-tarrazu.webp';
+import sumatraMandhelingPhoto from '../assets/sumatra-mandheling.webp';
+import houseEspressoPhoto from '../assets/house-espresso.webp';
+import peruCajamarcaPhoto from '../assets/peru-cajamarca.webp';
+import decafMexicoPhoto from '../assets/decaf-mexico.webp';
 
 type ProductSeed = Omit<Product, 'imageUrl'>;
 
@@ -115,10 +124,25 @@ const seeds: ProductSeed[] = [
   },
 ];
 
-export const products: readonly Product[] = seeds.map((seed) => ({
-  ...seed,
-  imageUrl: coffeeArt(seed.roast),
-}));
+/** Photos from Unsplash (Unsplash License); credits in src/assets/CREDITS.md. */
+const photos: Record<string, string> = {
+  'ethiopia-yirgacheffe': ethiopiaYirgacheffePhoto,
+  'kenya-nyeri-aa': kenyaNyeriAaPhoto,
+  'colombia-huila': colombiaHuilaPhoto,
+  'brazil-cerrado': brazilCerradoPhoto,
+  'guatemala-antigua': guatemalaAntiguaPhoto,
+  'costa-rica-tarrazu': costaRicaTarrazuPhoto,
+  'sumatra-mandheling': sumatraMandhelingPhoto,
+  'house-espresso': houseEspressoPhoto,
+  'peru-cajamarca': peruCajamarcaPhoto,
+  'decaf-mexico': decafMexicoPhoto,
+};
+
+export const products: readonly Product[] = seeds.map((seed) => {
+  const imageUrl = photos[seed.id];
+  if (!imageUrl) throw new Error(`Missing photo for product ${seed.id}`);
+  return { ...seed, imageUrl };
+});
 
 export const roasts: readonly Roast[] = ['light', 'medium', 'dark'];
 

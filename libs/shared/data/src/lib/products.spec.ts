@@ -25,6 +25,12 @@ describe('product catalog data', () => {
     expect(roasts).toEqual(new Set(['light', 'medium', 'dark']));
   });
 
+  it('gives every product its own photo', () => {
+    const urls = products.map((p) => p.imageUrl);
+    for (const url of urls) expect(url).toMatch(/\.webp$/);
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
   it('finds a product by id', () => {
     const first = products[0];
     expect(first).toBeDefined();

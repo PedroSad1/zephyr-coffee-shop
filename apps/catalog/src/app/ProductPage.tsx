@@ -5,11 +5,13 @@ import { Link, useParams } from 'react-router-dom';
 import { AddToCartButton } from './AddToCartButton';
 import { CartUnavailableNotice } from './CartUnavailableNotice';
 import { useCartAvailability } from './useCartAvailability';
+import { useAnnounceVersion } from './useAnnounceVersion';
 
 export default function ProductPage() {
   const { id = '' } = useParams();
   const product = findProduct(id);
   const { status } = useCartAvailability();
+  useAnnounceVersion();
 
   if (!product) {
     return (
@@ -30,7 +32,7 @@ export default function ProductPage() {
       <img
         src={product.imageUrl}
         alt=""
-        className="w-full rounded-xl border border-stone-200"
+        className="aspect-square w-full rounded-xl border border-stone-200 bg-stone-100 object-cover"
       />
       <div className="flex flex-col gap-4">
         <Link to="/" className="text-sm text-stone-600 hover:underline">

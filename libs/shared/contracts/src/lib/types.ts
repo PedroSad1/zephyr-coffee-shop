@@ -48,6 +48,30 @@ export interface CartEventMap {
   'cart:unavailable': { reason: string };
 }
 
+/** What a micro-frontend reports about the build that is running. */
+export interface AppVersion {
+  /** Federation / Zephyr application name, e.g. `cart`. */
+  app: string;
+  /** Short git commit the build came from (`dev` on a dev server). */
+  commit: string;
+  /** ISO timestamp of the build. */
+  builtAt: string;
+  /** Zephyr build number when served from a Zephyr version URL (e.g. 8 in `…-8-cart-…`). */
+  zephyrBuild?: number;
+}
+
+export interface AppEventMap {
+  /** Any app → anyone: the version of the build that is running. */
+  'app:version': AppVersion;
+  /** Anyone → every app: please re-send `app:version` (late subscribers). */
+  'app:version-request': Record<string, never>;
+}
+
+/** Every event micro-frontends exchange. */
+export type ShopEventMap = CartEventMap & AppEventMap;
+
+export type ShopEventName = keyof ShopEventMap;
+
 export type CartEventName = keyof CartEventMap;
 
 export const CART_QUANTITY_MIN = 1;

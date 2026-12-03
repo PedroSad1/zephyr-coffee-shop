@@ -1,7 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node", "vitest/globals", "@testing-library/jest-dom/vitest"]
+    "types": [
+      "node",
+      "vitest/globals",
+      "@testing-library/jest-dom/vitest",
+      "@coffee/rspack-config/client"
+    ]
   },
   "include": ["src"]
 }

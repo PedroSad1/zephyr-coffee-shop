@@ -45,12 +45,14 @@ Defined once in [`libs/shared/contracts`](../libs/shared/contracts/src/lib/types
 dispatched as `CustomEvent`s on `window`. Changes must stay backward compatible (add
 optional fields; never rename or remove), because each app is deployed on its own.
 
-| Event               | Payload                                     | Emitted by                        | Listened to by          |
-| ------------------- | ------------------------------------------- | --------------------------------- | ----------------------- |
-| `cart:add`          | `{ productId, name, priceCents, quantity }` | catalog                           | cart (`CartRuntime`)    |
-| `cart:updated`      | `{ itemCount, totalCents }`                 | cart, on start / change / request | shell header, catalog   |
-| `cart:sync-request` | `{}`                                        | shell header, catalog (on mount)  | cart; shell (when down) |
-| `cart:unavailable`  | `{ reason }`                                | shell, when the cart remote fails | catalog                 |
+| Event                 | Payload                                     | Emitted by                        | Listened to by          |
+| --------------------- | ------------------------------------------- | --------------------------------- | ----------------------- |
+| `cart:add`            | `{ productId, name, priceCents, quantity }` | catalog                           | cart (`CartRuntime`)    |
+| `cart:updated`        | `{ itemCount, totalCents }`                 | cart, on start / change / request | shell header, catalog   |
+| `cart:sync-request`   | `{}`                                        | shell header, catalog (on mount)  | cart; shell (when down) |
+| `cart:unavailable`    | `{ reason }`                                | shell, when the cart remote fails | catalog                 |
+| `app:version`         | `{ app, commit, builtAt, zephyrBuild? }`    | every app, on mount / on request  | shell footer            |
+| `app:version-request` | `{}`                                        | shell footer (on mount)           | every app               |
 
 ### Why a sync request?
 
@@ -89,6 +91,14 @@ Each remote renders inside a `RemoteBoundary` (Suspense + error boundary):
   exists. With `loaded-first` each remote is fetched on its first import, inside its
   boundary. Local development loads remotes through `mf-manifest.json` like production,
   so the Playwright resilience tests cover this path.
+
+## Running versions
+
+Each app reports the build it is running: the shared Rspack config injects its name,
+short commit and build time (`DefinePlugin`), and `currentAppVersion()` adds the Zephyr
+build number parsed from the URL the app was served from (`…-8-cart-…` → `#8`). The
+shell footer lists them, e.g. `shell #9 · 8e8f2f3  catalog #7 · c665903  cart #8 · e6a258d`.
+After a remote is released on its own, only its entry changes.
 
 ## Shared dependencies
 
