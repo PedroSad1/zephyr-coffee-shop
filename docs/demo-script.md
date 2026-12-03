@@ -37,7 +37,8 @@ Open the production environment: <https://production-shell-zephyr-coffee-shop-pe
   merge the pull request.
 - Actions: CI on the PR, then the `deploy` job on `main`; its log shows **only `cart`** built.
 - Dashboard → `shell` → DevOps → Environments → `production` → **Dependencies** →
-  expand `cart` → pick the new version in _Search versions…_ → publish.
+  expand `cart` → pick the new version in _Search versions…_ → **Save Changes** →
+  **Accept Changes**.
 - Reload the environment URL: new cart text, shell untouched. The footer shows only
   the `cart` build number and commit changed.
 
