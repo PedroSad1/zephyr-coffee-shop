@@ -73,6 +73,30 @@ optional fields; never rename or remove), because each app is deployed on its ow
 | `app:version`         | `{ app, commit, builtAt, zephyrBuild? }`    | every app, on mount / on request           | shell footer                    |
 | `app:version-request` | `{}`                                        | shell footer (on mount)                    | every app                       |
 
+### Checked at runtime, guarded in CI
+
+TypeScript checks the contract only inside one build, and the sender of an event is
+often a micro-frontend built from other code. So the contract is also enforced at the
+two moments that matter (see [ADR 0006](adr/0006-runtime-event-schemas.md)):
+
+- **When an event arrives.** Every event has a schema
+  ([`schemas.ts`](../libs/shared/contracts/src/lib/schemas.ts), `zod/mini`).
+  `subscribe()` validates the payload before calling the handler. A payload that
+  breaks the contract is dropped with a console warning naming the event and field,
+  so a bad release of one remote cannot crash another. Fields a newer producer added
+  are kept and delivered.
+- **When the contract changes.** Three tests in `@coffee/contracts`:
+  - the type check fails if a schema and its TypeScript type drift apart;
+  - every payload an earlier release sent
+    ([`historical-payloads.ts`](../libs/shared/contracts/src/lib/compat/historical-payloads.ts))
+    must still validate, as must one with fields from a future release;
+  - the schemas, as JSON Schema, are compared with the released contract in
+    [`contract-baseline.json`](../libs/shared/contracts/contract-baseline.json). A new
+    required field, a required field that becomes optional, or a changed type or
+    limit fails. Adding an event or an optional field is allowed, and refreshing the
+    baseline (`UPDATE_CONTRACT_BASELINE=1 pnpm nx test contracts`) makes the change
+    visible in review.
+
 ### Evolving the contract: `lines`
 
 `lines` was added to `cart:updated` for the checkout, as an **optional** field. A shell
