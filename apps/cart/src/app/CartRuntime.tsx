@@ -1,4 +1,9 @@
-import { emit, subscribe } from '@coffee/contracts';
+import {
+  announceVersion,
+  currentAppVersion,
+  emit,
+  subscribe,
+} from '@coffee/contracts';
 import { useEffect } from 'react';
 import { selectSummary } from './cart-state';
 import { getCartStore, type CartStore } from './cart-store';
@@ -32,6 +37,9 @@ export default function CartRuntime({
       stopSync();
     };
   }, [store]);
+
+  // Lets the shell show which cart build is live.
+  useEffect(() => announceVersion(currentAppVersion()), []);
 
   return null;
 }

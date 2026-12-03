@@ -1,3 +1,4 @@
+import { announceVersion, currentAppVersion } from '@coffee/contracts';
 import { useCallback, useEffect, useRef } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { reportCartUnavailable } from './cart-availability';
@@ -6,6 +7,7 @@ import { NotFoundPage } from './NotFoundPage';
 import { RemoteBoundary } from './RemoteBoundary';
 import type { RemoteModules } from './remotes';
 import { RemoteSlot } from './RemoteSlot';
+import { VersionFooter } from './VersionFooter';
 
 export interface AppProps {
   /** Loaders for the federated modules; injected so tests can simulate remotes. */
@@ -19,6 +21,7 @@ export function App({ remotes }: AppProps) {
     stopReporting.current = reportCartUnavailable(error.message);
   }, []);
   useEffect(() => () => stopReporting.current?.(), []);
+  useEffect(() => announceVersion(currentAppVersion()), []);
 
   return (
     <div className="min-h-screen">
@@ -64,6 +67,7 @@ export function App({ remotes }: AppProps) {
       <footer className="border-t border-stone-200 py-6 text-center text-sm text-stone-500">
         Bean &amp; Brew is a demo of Module Federation micro-frontends deployed
         with Zephyr Cloud.
+        <VersionFooter />
       </footer>
     </div>
   );

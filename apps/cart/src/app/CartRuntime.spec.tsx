@@ -72,3 +72,15 @@ describe('CartRuntime', () => {
     expect(localStorage.getItem(CART_STORAGE_KEY)).toBeNull();
   });
 });
+
+describe('CartRuntime version', () => {
+  it('announces the cart build, so the shell can show which version is live', () => {
+    const seen = vi.fn();
+    const stop = subscribe('app:version', seen);
+    render(<CartRuntime store={createCartStore(localStorage)} />);
+    expect(seen).toHaveBeenCalledWith(
+      expect.objectContaining({ commit: expect.any(String) }),
+    );
+    stop();
+  });
+});

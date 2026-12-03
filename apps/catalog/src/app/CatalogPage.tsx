@@ -6,11 +6,13 @@ import { CartUnavailableNotice } from './CartUnavailableNotice';
 import { ProductCard } from './ProductCard';
 import { parseRoast, RoastFilter } from './RoastFilter';
 import { useCartAvailability } from './useCartAvailability';
+import { useAnnounceVersion } from './useAnnounceVersion';
 
 export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const roast = parseRoast(searchParams.get('roast'));
   const { status } = useCartAvailability();
+  useAnnounceVersion();
 
   const visible = roast ? products.filter((p) => p.roast === roast) : products;
 

@@ -3,6 +3,7 @@ import { NxReadySignalPlugin } from '@nx/rspack/ready-signal';
 import { defineConfig, type RspackOptions } from '@rspack/cli';
 import { rspack } from '@rspack/core';
 import { ReactRefreshRspackPlugin } from '@rspack/plugin-react-refresh';
+import { execSync } from 'node:child_process';
 import * as path from 'node:path';
 import { withZephyr } from 'zephyr-rspack-plugin';
 
@@ -36,6 +37,19 @@ const SHARED: ModuleFederationOptions['shared'] = {
   'react-dom': { singleton: true, requiredVersion: '^19.0.0' },
   'react-router-dom': { singleton: true, requiredVersion: '^7.0.0' },
 };
+
+/** Short commit of the build: CI's GITHUB_SHA, else the local checkout, else `dev`. */
+function buildCommit(): string {
+  const fromCi = process.env['GITHUB_SHA'];
+  if (fromCi) return fromCi.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short=7 HEAD', {
+      encoding: 'utf8',
+    }).trim();
+  } catch {
+    return 'dev';
+  }
+}
 
 const LOCAL_ORIGIN =
   /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
@@ -129,6 +143,15 @@ export function createAppConfig({
         new rspack.HtmlRspackPlugin({
           template: './index.html',
           ...(isRemote ? { excludeChunks: [name] } : {}),
+        }),
+        // Read by currentAppVersion() in @coffee/contracts, so each app can report the
+        // build it is running (shown in the shell footer).
+        new rspack.DefinePlugin({
+          __APP_BUILD__: JSON.stringify({
+            app: name,
+            commit: buildCommit(),
+            builtAt: new Date().toISOString(),
+          }),
         }),
         new ModuleFederationPlugin({
           name,

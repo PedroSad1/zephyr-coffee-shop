@@ -122,3 +122,15 @@ describe('cart availability handshake', () => {
     stop();
   });
 });
+
+describe('catalog version', () => {
+  it('announces the catalog build, so the shell can show which version is live', () => {
+    const seen = vi.fn();
+    const stop = subscribe('app:version', seen);
+    renderAt();
+    expect(seen).toHaveBeenCalledWith(
+      expect.objectContaining({ commit: expect.any(String) }),
+    );
+    stop();
+  });
+});
