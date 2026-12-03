@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Badge } from './Badge';
-import { Button } from './Button';
+import { Button, buttonClassName } from './Button';
 import { Card } from './Card';
 import { EmptyState } from './EmptyState';
 import { Price } from './Price';
@@ -86,5 +86,25 @@ describe('EmptyState', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Try again later.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
+  });
+});
+
+describe('buttonClassName', () => {
+  it('gives a link the look of a button of the same variant', () => {
+    render(
+      <>
+        <Button>Pay</Button>
+        <a href="/checkout" className={buttonClassName('primary', 'px-6')}>
+          Checkout
+        </a>
+      </>,
+    );
+    const button = screen.getByRole('button', { name: 'Pay' });
+    const link = screen.getByRole('link', { name: 'Checkout' });
+
+    for (const name of button.className.split(' ')) {
+      expect(link).toHaveClass(name);
+    }
+    expect(link).toHaveClass('px-6');
   });
 });

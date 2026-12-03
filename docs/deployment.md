@@ -6,9 +6,12 @@ account is involved.
 
 ## How it works
 
-1. Each app's Rspack config is wrapped with `withZephyr()` from `zephyr-rspack-plugin`
-   (see [`tools/rspack/create-app-config.ts`](../tools/rspack/create-app-config.ts)).
-   It runs on production builds only; dev servers never upload.
+1. Each app's build is wrapped with Zephyr's plugin: `withZephyr()` from
+   `zephyr-rspack-plugin` for the Rspack apps (see
+   [`tools/rspack/create-app-config.ts`](../tools/rspack/create-app-config.ts)) and from
+   `vite-plugin-zephyr` for `reviews` (see
+   [`apps/reviews/vite.config.ts`](../apps/reviews/vite.config.ts)). It runs on
+   production builds only; dev servers never upload.
 2. A production build uploads the app's assets and creates an **immutable version**
    with its own URL, named `<user>-<build>-<app>-<repo>-<org>-<hash>-ze.zephyrcloud.app`.
    The application id comes from `package.json` name + git repository + git owner,
@@ -17,13 +20,22 @@ account is involved.
    versions it wants:
 
    ```json
-   "zephyr:dependencies": { "catalog": "catalog@*", "cart": "cart@*" }
+   "zephyr:dependencies": {
+     "catalog": "catalog@main",
+     "cart": "cart@main",
+     "checkout": "checkout@main",
+     "reviews": "reviews@main"
+   }
    ```
 
-   `*` means "the latest version of that application". When the shell is built, Zephyr
-   resolves each selector and records the chosen remote URLs in the shell's
-   `zephyr-manifest.json`. The development URLs in `apps/shell/rspack.config.ts` are
-   never used in production.
+   `main` is a **Zephyr tag** defined on each remote with the conditions _branch is
+   `main`_ AND _is CI_, so it always points at the newest build CI made from `main`.
+   Pull-request builds and builds from a laptop never match it. When the shell is built,
+   Zephyr resolves each selector and records the remote URLs in the shell's
+   `zephyr-manifest.json`. [`apps/shell/zephyr.config.ts`](../apps/shell/zephyr.config.ts)
+   sets `dependencyUrlMode: 'version'`, so those URLs are the **pinned versions** the tag
+   pointed to at build time, not the tag URL (`t-main-cart-…`), which would move later.
+   The development URLs in `apps/shell/rspack.config.ts` are never used in production.
 
 ## Prerequisites
 
@@ -38,33 +50,148 @@ account is involved.
 Remotes go first: the shell can only resolve versions that already exist.
 
 ```bash
-pnpm nx build catalog
+pnpm nx run-many -t build -p catalog cart checkout reviews
 ```
 
+Then, in the dashboard, create the `main` tag on each remote (application → **DevOps**
+→ **Tags** → **New Tag**: name `main`, conditions **Branch** is `main` AND **CI Status**
+is CI). Until CI has built a remote from `main`, its tag matches nothing ("Create
+anyway" is fine): to build a shell from a laptop before that, point the shell at the
+latest builds instead:
+
 ```bash
-pnpm nx build cart
+node tools/scripts/use-latest-remote.mjs apps/shell/package.json catalog
 ```
+
+(repeat for `cart`, `checkout` and `reviews`, then `git checkout apps/shell/package.json` after
+the build)
 
 ```bash
 pnpm nx build shell
 ```
 
 The first build opens a browser to sign in to Zephyr; later builds reuse the session.
-Each build prints the URL of the new version. The shell's URL is the shop.
+Each build prints the URL of the new version and, for the shell, the remote version it
+pinned for each remote. The shell's URL is the shop.
+
+### Adding a remote
+
+What adding `checkout` took, in order:
+
+1. The app, its `exposes`, and the shell's route, loader, type declaration and dev
+   remote; `"checkout": "checkout@main"` in the shell's `zephyr:dependencies`.
+2. Open the pull request: the Preview workflow uploads the new remote (creating the
+   Zephyr application) and builds a preview shell against it (`checkout@*`).
+3. In the dashboard, create the `main` tag on the new application (conditions as
+   above). It matches nothing until the merge; "Create anyway".
+4. Merge: `deploy` builds the affected remotes first, so `checkout@main` resolves when
+   the release-candidate shell builds.
+5. When promoting the candidate, add the new remote in the environment's
+   **Dependencies** tab too.
 
 ## Continuous deployment
 
-Everything runs in one workflow, [`ci.yml`](../.github/workflows/ci.yml):
+Two workflows:
 
-| Job      | When                          | What                                                                                          |
-| -------- | ----------------------------- | --------------------------------------------------------------------------------------------- |
-| `checks` | pull request, push to main    | Prettier; `nx affected -t lint typecheck test build` with `ZE_DISABLED=true` (no upload)      |
-| `e2e`    | pull request, push to main    | Playwright suite against the dev servers                                                      |
-| `deploy` | push to main, after both pass | `nx affected -t build` with `ZE_CI_TOKEN`: affected remotes first, then the shell if affected |
+| Workflow                                          | Job              | When                          | What                                                                                                   |
+| ------------------------------------------------- | ---------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [`ci.yml`](../.github/workflows/ci.yml)           | `checks`         | pull request, push to main    | Prettier; `nx affected -t lint typecheck test build` with `ZE_DISABLED=true` (no upload)               |
+|                                                   | `e2e`            | pull request, push to main    | Playwright suite against the dev servers                                                               |
+|                                                   | `deploy`         | push to main, after both pass | Affected remotes, then **always** a new shell: the release candidate                                   |
+|                                                   | `verify-release` | after `deploy`                | Playwright suite against the deployed candidate; its URL and promotion steps go to the run summary     |
+| [`preview.yml`](../.github/workflows/preview.yml) | `preview`        | pull request (same repo)      | Deploys the PR's remotes and a preview shell, comments the links on the PR, runs Playwright against it |
 
 A red check or e2e run on `main` therefore never uploads a version. Remotes are deployed
-before the shell because the shell resolves `cart@*` / `catalog@*` while it builds; the
-Nx graph has no build-time edge between them, so the order is written in the job.
+before the shell because the shell resolves `<remote>@main` while it builds; the Nx graph
+has no build-time edge between them, so the order is written in the job. All Nx
+commands in CI use `--output-style=static`, so each build's Zephyr output (version URL,
+resolved remotes) stays readable in the logs.
+
+### Release candidates and the quality gate
+
+Every merge to `main` produces exactly one **release candidate**: a shell version that
+pins the newest `main` build of every remote. `verify-release` runs the whole
+Playwright suite against it on Zephyr's edge, including the resilience tests. Nothing
+users see has changed at that point: `production` moves only when someone promotes a
+green candidate (below). The run summary has the candidate's URL, a link to its
+`zephyr-manifest.json` (the remote versions it pins) and the promotion steps.
+
+Rebuilding the shell on every merge costs a few seconds. In exchange, every remote
+change gets tested in the exact combination that would ship.
+
+### Pull-request previews
+
+`preview.yml` gives every pull request its own deployed shop:
+
+1. Deploys the remotes the PR changed (`nx affected`).
+2. Points the preview shell at those builds (`<remote>@*`, the newest upload) with
+   [`tools/scripts/use-latest-remote.mjs`](../tools/scripts/use-latest-remote.mjs);
+   unchanged remotes stay on `main`. This edits only the job's checkout.
+3. Deploys the preview shell. Its URL goes to the run summary.
+4. [`zephyr-preview-environment-action`](https://github.com/ZephyrCloudIO/zephyr-preview-environment-action)
+   posts one comment on the PR with the links, updates it on every push and removes the
+   preview environments when the PR closes.
+5. Runs the Playwright suite against the preview, including the axe accessibility
+   checks.
+6. Runs the **cross-version contract test**: the production shop, with every request
+   for a remote this PR rebuilt answered by the PR's build (see
+   [Cross-version contract test](#cross-version-contract-test)).
+7. Runs Lighthouse on the home and product pages (3 runs each, desktop) and asserts the
+   budgets in [`lighthouserc.json`](../lighthouserc.json): accessibility ≥ 0.95, best
+   practices ≥ 0.9 and SEO ≥ 0.9 fail the job; performance < 0.8 and more than 450 kB
+   of script only warn, because timings on a shared runner are noisy. The reports are
+   attached to the run as the `lighthouse-preview` artifact, not uploaded to public
+   storage.
+
+The budgets were set from production measurements (performance 0.84 / 0.92,
+accessibility 0.96, best practices 0.96, SEO 1.0; about 260 kB of script), so they catch
+a regression without failing on today's numbers. On the GitHub runner the same home
+page scored 0.69–0.74 for performance (first preview run), which is why performance
+warns instead of failing.
+
+### Cross-version contract test
+
+A remote is released on its own (see
+[Releasing a remote without rebuilding the shell](#releasing-a-remote-without-rebuilding-the-shell)),
+so it has to work with the shell production serves today, not only with the shell in
+its own PR. The preview's own tests cannot show that: the preview shell is built from
+the PR.
+
+1. The remote builds' output is saved to `remotes-build.log`.
+   [`tools/scripts/remote-overrides.mjs`](../tools/scripts/remote-overrides.mjs) reads
+   the URL of each deployed remote from it, and the origin production loads that remote
+   from in the production `zephyr-manifest.json`. It prints `{ productionOrigin:
+prOrigin }`.
+2. `contract.spec.ts` runs against the production URL with `E2E_REMOTE_OVERRIDES` set
+   to that map. The fixture in
+   [`remote-overrides.ts`](../apps/shell-e2e/src/remote-overrides.ts) answers every
+   request to a production remote origin (its `remoteEntry.js` and the chunks it loads)
+   with the same path from the PR's build. Nothing is deployed or changed in
+   production.
+3. The tests assert only what the live shell has always offered: browsing, adding to
+   the cart, and the cart page across a reload. The first one also checks that each
+   swapped build actually answered requests, so a swap that silently did nothing fails
+   the job.
+
+It is skipped when the PR changed no remote production serves, e.g. a new remote or a
+shell-only change. The Vite remote (`reviews`) is not in the production manifest's
+dependencies, so it is not swapped.
+
+To run it locally against production, with the log of a local build:
+
+```bash
+pnpm nx run-many -t build --projects=cart,catalog --output-style=static | tee remotes-build.log
+```
+
+```bash
+E2E_BASE_URL=https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app \
+E2E_REMOTE_OVERRIDES=$(node tools/scripts/remote-overrides.mjs \
+  https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json remotes-build.log) \
+pnpm nx e2e shell-e2e --skip-nx-cache -- src/contract.spec.ts
+```
+
+Previews never reach `main`: main builds resolve remotes only through the `main` tag.
+Pull requests from forks are skipped, because they cannot read the Zephyr token.
 
 Set up the token once:
 
@@ -78,9 +205,9 @@ Set up the token once:
 `ZE_FAIL_BUILD=true` makes the job fail if the upload fails, instead of finishing with
 an artifact nobody can load.
 
-Because the deploy uses `nx affected`, **a change to `cart` builds and uploads only
-`cart`**: the shell has no build-time dependency on the remotes (only runtime imports),
-so Nx does not consider it affected.
+Because remotes deploy through `nx affected`, **a change to `cart` uploads only `cart`**
+(plus the release-candidate shell). The other remotes are not rebuilt: the candidate
+keeps pinning their current `main` versions.
 
 ## Releasing a remote without rebuilding the shell
 
@@ -97,9 +224,17 @@ How it was set up (dashboard, `shell` application → **DevOps** → **Environme
 
 1. **Environment name** `production`.
 2. **Environment conditions**: **Channel** `Version`, **Value** the shell version to
-   serve (e.g. `0.0.0-feat/coffee-shop.sadrabelo.6`). Channel `Tag` instead makes the
+   serve (e.g. `0.0.0-main.sadrabelo.15`). Channel `Tag` instead makes the
    environment follow a tag and update automatically when the tag moves.
 3. **Create environment**.
+
+### Promoting a release candidate
+
+After `verify-release` is green: shell → **DevOps** → **Environments** → `production` →
+**Configuration** → **Value** = the candidate's shell version → **Publish changes**.
+Then **Dependencies** → pick, for each remote, the version listed in the candidate's
+`zephyr-manifest.json` → **Save Changes** → **Accept Changes** (see the note below on
+why both steps are needed).
 
 To release a new remote version, open the environment → **Dependencies** tab
 ("Resolved Remote Dependencies"), expand `cart`, pick the new version in **Search
@@ -127,12 +262,15 @@ shell. Timeouts are longer in this mode because remotes come over the network.
 
 ## Troubleshooting
 
-| Symptom                                  | Cause and fix                                                                                                                                                                                 |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ZE10014` / `ZE10015`                    | No git repository or no `origin` remote. Commit and add the GitHub remote.                                                                                                                    |
-| `ZE10019` while creating an application  | Transient on first upload of a new app. Run the build again.                                                                                                                                  |
-| `ZE40001` resolving `catalog@latest`     | `latest` is not a built-in tag. Use `*`, or create a tag with that name in the dashboard.                                                                                                     |
-| Build succeeds but nothing uploads       | `ZE_DISABLED=true` is set, or the build ran in development mode. Build caching is off in `nx.json` because every production build is a deploy, so a cache hit cannot skip an upload.          |
-| CI deploy fails with an auth error       | `ZEPHYR_CI_TOKEN` is missing or expired; create a new token and update the secret.                                                                                                            |
-| Whole page blank when one remote is down | Fixed: Module Federation uses `shareStrategy: 'loaded-first'`, so remotes load on first use and fail inside an error boundary.                                                                |
-| Shell shows an old remote                | Expected: shell builds pin remote versions. Rebuild the shell, or pick the remote in the environment's **Dependencies** tab (it is not updated when the environment's shell version changes). |
+| Symptom                                  | Cause and fix                                                                                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ZE10014` / `ZE10015`                    | No git repository or no `origin` remote. Commit and add the GitHub remote.                                                                                                                                    |
+| `ZE10019` while creating an application  | Transient on first upload of a new app. Run the build again.                                                                                                                                                  |
+| `ZE40001` resolving `catalog@main`       | The remote has no `main` tag, or the tag matches no version yet (no CI build from `main`). Create the tag, or build the shell with `use-latest-remote.mjs` (see First deploy).                                |
+| Shell pins `t-main-…` URLs               | `apps/shell/zephyr.config.ts` is missing `dependencyUrlMode: 'version'`; the shell would follow the tag instead of the version it was tested with.                                                            |
+| No preview comment on a PR               | The PR comes from a fork (no secrets), or the workflow lacks `pull-requests: write`.                                                                                                                          |
+| Build succeeds but nothing uploads       | `ZE_DISABLED=true` is set, or the build ran in development mode. Build caching is off in `nx.json` because every production build is a deploy, so a cache hit cannot skip an upload.                          |
+| CI deploy fails with an auth error       | `ZEPHYR_CI_TOKEN` is missing or expired; create a new token and update the secret.                                                                                                                            |
+| Footer shows `· fallback` on a remote    | The version the shell pins failed to load and it is running the one production served at build time. Check that the pinned version's URL (shell `zephyr-manifest.json`) still loads.                          |
+| Whole page blank when one remote is down | Fixed: Module Federation uses `shareStrategy: 'loaded-first'`, so remotes load on first use and fail inside an error boundary.                                                                                |
+| Shell shows an old remote                | Expected: shell builds pin remote versions. Promote a newer release candidate, or pick the remote in the environment's **Dependencies** tab (it is not updated when the environment's shell version changes). |

@@ -16,7 +16,7 @@
       },
       "dependsOn": [
         {
-          "projects": ["catalog", "cart"],
+          "projects": ["catalog", "cart", "checkout", "reviews"],
           "target": "serve"
         }
       ]

@@ -15,6 +15,8 @@ const working: RemoteModules = {
   ProductPage: page('product page'),
   CartPage: page('cart page'),
   CartRuntime: async () => ({ default: () => null }),
+  ProductReviews: page('product reviews'),
+  CheckoutPage: page('checkout page'),
 };
 
 function renderAt(url: string, remotes: RemoteModules = working) {
@@ -35,6 +37,7 @@ describe('App routing', () => {
     ['/', 'catalog page'],
     ['/product/colombia-huila', 'product page'],
     ['/cart', 'cart page'],
+    ['/checkout', 'checkout page'],
   ])('renders the right micro-frontend at %s', async (url, text) => {
     renderAt(url);
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -48,6 +51,23 @@ describe('App routing', () => {
 
     expect(await screen.findByText('cart page')).toBeInTheDocument();
     expect(screen.queryByText('product page')).not.toBeInTheDocument();
+  });
+
+  it('composes the product page from two remotes: catalog and reviews', async () => {
+    renderAt('/product/colombia-huila');
+    expect(await screen.findByText('product page')).toBeInTheDocument();
+    expect(await screen.findByText('product reviews')).toBeInTheDocument();
+  });
+
+  it('keeps the product page when only the reviews remote fails', async () => {
+    renderAt('/product/colombia-huila', {
+      ...working,
+      ProductReviews: failing,
+    });
+    expect(await screen.findByText('product page')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Reviews is unavailable right now',
+    );
   });
 
   it('renders a shell-owned not-found page for unknown routes', () => {

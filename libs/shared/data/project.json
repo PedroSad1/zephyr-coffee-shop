@@ -3,7 +3,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/shared/data/src",
   "projectType": "library",
-  "tags": ["type:lib"],
+  "tags": ["type:lib", "layer:data"],
   "targets": {
     "typecheck": {
       "executor": "nx:run-commands",

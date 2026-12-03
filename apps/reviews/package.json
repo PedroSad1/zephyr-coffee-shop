@@ -1,0 +1,29 @@
+{
+  "name": "reviews",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@coffee/contracts": "workspace:*",
+    "@coffee/data": "workspace:*",
+    "@coffee/ui": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@coffee/rspack-config": "workspace:*",
+    "@module-federation/vite": "^1.25.2",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.0",
+    "vite-plugin-zephyr": "1.9.0"
+  }
+}

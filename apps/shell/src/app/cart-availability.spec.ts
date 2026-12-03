@@ -1,5 +1,9 @@
 import { emit, subscribe } from '@coffee/contracts';
-import { reportCartUnavailable } from './cart-availability';
+import { act, renderHook } from '@testing-library/react';
+import {
+  reportCartUnavailable,
+  useReportCartUnavailable,
+} from './cart-availability';
 
 describe('reportCartUnavailable', () => {
   it('announces the failure immediately', () => {
@@ -31,6 +35,34 @@ describe('reportCartUnavailable', () => {
 
     emit('cart:sync-request', {});
 
+    expect(seen).not.toHaveBeenCalled();
+    stop();
+  });
+});
+
+describe('useReportCartUnavailable', () => {
+  it('reports nothing until the cart runtime fails', () => {
+    const seen = vi.fn();
+    const stop = subscribe('cart:unavailable', seen);
+    renderHook(() => useReportCartUnavailable());
+
+    emit('cart:sync-request', {});
+
+    expect(seen).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('reports the failure and stops answering when unmounted', () => {
+    const seen = vi.fn();
+    const stop = subscribe('cart:unavailable', seen);
+    const { result, unmount } = renderHook(() => useReportCartUnavailable());
+
+    act(() => result.current(new Error('remoteEntry.js 404')));
+    expect(seen).toHaveBeenCalledWith({ reason: 'remoteEntry.js 404' });
+
+    unmount();
+    seen.mockClear();
+    emit('cart:sync-request', {});
     expect(seen).not.toHaveBeenCalled();
     stop();
   });

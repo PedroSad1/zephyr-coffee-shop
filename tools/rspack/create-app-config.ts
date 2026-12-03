@@ -3,13 +3,10 @@ import { NxReadySignalPlugin } from '@nx/rspack/ready-signal';
 import { defineConfig, type RspackOptions } from '@rspack/cli';
 import { rspack } from '@rspack/core';
 import { ReactRefreshRspackPlugin } from '@rspack/plugin-react-refresh';
-import { execSync } from 'node:child_process';
 import * as path from 'node:path';
 import { withZephyr } from 'zephyr-rspack-plugin';
-
-type ModuleFederationOptions = ConstructorParameters<
-  typeof ModuleFederationPlugin
->[0];
+import { appBuildDefine } from './build-info';
+import { SHARED_SINGLETONS } from './shared';
 
 export interface AppConfigOptions {
   /** Absolute directory of the app (where index.html and src/ live). */
@@ -26,30 +23,16 @@ export interface AppConfigOptions {
    * selected by `zephyr:dependencies` in the app's package.json.
    */
   remotes?: Record<string, string>;
+  /**
+   * Module Federation runtime plugins (host only), e.g. the shell's remote fallback.
+   * A function, because a plugin's options can differ between dev and production.
+   */
+  runtimePlugins?: (context: { isDev: boolean }) => RuntimePlugins;
 }
 
-/**
- * Singletons every micro-frontend must share, so there is exactly one React
- * and one router instance on the page. Versions come from each app's package.json.
- */
-const SHARED: ModuleFederationOptions['shared'] = {
-  react: { singleton: true, requiredVersion: '^19.0.0' },
-  'react-dom': { singleton: true, requiredVersion: '^19.0.0' },
-  'react-router-dom': { singleton: true, requiredVersion: '^7.0.0' },
-};
-
-/** Short commit of the build: CI's GITHUB_SHA, else the local checkout, else `dev`. */
-function buildCommit(): string {
-  const fromCi = process.env['GITHUB_SHA'];
-  if (fromCi) return fromCi.slice(0, 7);
-  try {
-    return execSync('git rev-parse --short=7 HEAD', {
-      encoding: 'utf8',
-    }).trim();
-  } catch {
-    return 'dev';
-  }
-}
+type RuntimePlugins = NonNullable<
+  ConstructorParameters<typeof ModuleFederationPlugin>[0]['runtimePlugins']
+>;
 
 const LOCAL_ORIGIN =
   /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
@@ -61,6 +44,7 @@ export function createAppConfig({
   port,
   exposes,
   remotes,
+  runtimePlugins,
 }: AppConfigOptions) {
   return defineConfig(async (_env, argv): Promise<RspackOptions> => {
     const isDev = argv.mode !== 'production';
@@ -68,7 +52,7 @@ export function createAppConfig({
 
     const options: RspackOptions = {
       context: appDir,
-      entry: { main: './src/index.ts' },
+      entry: { main: './src/main.tsx' },
       output: {
         path: path.resolve(appDir, 'dist'),
         // Remotes are loaded cross-origin, so they resolve chunks relative to their own entry
@@ -146,18 +130,15 @@ export function createAppConfig({
         }),
         // Read by currentAppVersion() in @coffee/contracts, so each app can report the
         // build it is running (shown in the shell footer).
-        new rspack.DefinePlugin({
-          __APP_BUILD__: JSON.stringify({
-            app: name,
-            commit: buildCommit(),
-            builtAt: new Date().toISOString(),
-          }),
-        }),
+        new rspack.DefinePlugin({ __APP_BUILD__: appBuildDefine(name) }),
         new ModuleFederationPlugin({
           name,
           ...(isRemote ? { filename: 'remoteEntry.js', exposes } : {}),
           ...(remotes ? { remotes } : {}),
-          shared: SHARED,
+          ...(runtimePlugins
+            ? { runtimePlugins: runtimePlugins({ isDev }) }
+            : {}),
+          shared: SHARED_SINGLETONS,
           // The default 'version-first' strategy fetches every remote's manifest while the
           // host boots, so one unreachable remote rejects the bootstrap and blanks the whole
           // page. 'loaded-first' defers each remote to its first import, where the shell's
@@ -166,6 +147,10 @@ export function createAppConfig({
           // Remote types are declared by hand in the shell (src/remotes.d.ts); the
           // generated-types workflow would need every remote served before typecheck.
           dts: false,
+          // The federation runtime initialises before the entry runs, so React and the
+          // other shared modules can be imported at the top of main.tsx. Without it,
+          // every app needs an `import('./bootstrap')` indirection as its entry.
+          experiments: { asyncStartup: true },
         }),
         new NxReadySignalPlugin(),
       ].filter(Boolean),

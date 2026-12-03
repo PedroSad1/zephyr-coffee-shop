@@ -1,0 +1,151 @@
+name: Preview
+
+# Every pull request gets its own deployed shop on Zephyr, tested end to end and linked
+# from a comment on the PR. Nothing here touches `main` builds: the shell on main
+# resolves remotes through the `main` tag, which only matches CI builds of main.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+env:
+  # The shop production serves, and its manifest: which remote versions it loads. Read
+  # for the shell's fallbacks and for the cross-version contract test.
+  PRODUCTION_URL: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app
+  PRODUCTION_MANIFEST: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json
+
+# An explicit bash runs steps with `-eo pipefail`, so `nx build | tee log` fails when
+# the build does (the implicit default shell runs without pipefail).
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Deploy and test a preview
+    # Secrets are not available to pull requests from forks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      ZE_CI_TOKEN: ${{ secrets.ZEPHYR_CI_TOKEN }}
+      ZE_FAIL_BUILD: 'true'
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event.action != 'closed'
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        if: github.event.action != 'closed'
+
+      - uses: actions/setup-node@v5
+        if: github.event.action != 'closed'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - if: github.event.action != 'closed'
+        run: pnpm install --frozen-lockfile
+
+      - uses: nrwl/nx-set-shas@v4
+        if: github.event.action != 'closed'
+
+      - name: Deploy the remotes this PR changed
+        if: github.event.action != 'closed'
+        run: pnpm nx affected -t build --exclude=shell --output-style=static | tee remotes-build.log
+
+      # The preview shell loads this PR's build of every remote it changed, and the
+      # `main` build of the others. Only this job's checkout is edited.
+      - name: Point the preview shell at this PR's remotes
+        if: github.event.action != 'closed'
+        run: |
+          for app in $(pnpm --silent nx show projects --affected --type app --withTarget build --exclude shell,shell-e2e); do
+            node tools/scripts/use-latest-remote.mjs apps/shell/package.json "$app"
+          done
+          node -e "console.log(require('./apps/shell/package.json')['zephyr:dependencies'])"
+
+      - name: Deploy the preview shell
+        id: shell
+        if: github.event.action != 'closed'
+        run: |
+          export REMOTE_FALLBACKS=$(node tools/scripts/remote-fallbacks.mjs "$PRODUCTION_MANIFEST")
+          pnpm nx build shell --output-style=static | tee shell-build.log
+          url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
+          if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: <$url>" >> "$GITHUB_STEP_SUMMARY"
+
+      # Posts (and keeps updating) one comment with the preview links, and removes
+      # the preview environments when the PR is closed.
+      - name: Comment the preview links
+        uses: ZephyrCloudIO/zephyr-preview-environment-action@v1.0.1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - if: github.event.action != 'closed'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: End-to-end tests against the preview
+        if: github.event.action != 'closed'
+        run: pnpm nx e2e shell-e2e --output-style=static
+        env:
+          E2E_BASE_URL: ${{ steps.shell.outputs.url }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-preview
+          path: apps/shell-e2e/playwright-report
+          retention-days: 7
+
+      # A remote is released on its own, so it must work with the shell production
+      # serves today, not only with this PR's shell. This runs the contract suite on
+      # the production shop, with every request for a remote this PR rebuilt answered
+      # by the PR's build (see apps/shell-e2e/src/remote-overrides.ts).
+      - name: "Contract test: production shell with this PR's remotes"
+        if: github.event.action != 'closed'
+        run: |
+          overrides=$(node tools/scripts/remote-overrides.mjs "$PRODUCTION_MANIFEST" remotes-build.log)
+          echo "Swapping remotes: $overrides"
+          if [ "$overrides" = "{}" ]; then
+            echo "This PR changed no remote production serves; nothing to check."
+            exit 0
+          fi
+          # The overrides are not an Nx input, so a cached run would be a different test.
+          E2E_REMOTE_OVERRIDES="$overrides" pnpm nx e2e shell-e2e --skip-nx-cache \
+            --output-style=static -- src/contract.spec.ts
+        env:
+          E2E_BASE_URL: ${{ env.PRODUCTION_URL }}
+
+      # Budgets live in lighthouserc.json: accessibility, best practices and SEO fail
+      # the job; performance only warns, since a shared runner's timings are noisy.
+      - name: Lighthouse against the preview
+        if: github.event.action != 'closed'
+        run: |
+          npx --yes @lhci/cli@0.16.1 collect \
+            --url="$PREVIEW_URL/" --url="$PREVIEW_URL/product/house-espresso"
+          npx --yes @lhci/cli@0.16.1 assert
+        env:
+          PREVIEW_URL: ${{ steps.shell.outputs.url }}
+
+      # Kept with the run, not posted to public temporary storage.
+      - name: Save the Lighthouse reports
+        if: always() && github.event.action != 'closed'
+        run: npx --yes @lhci/cli@0.16.1 upload || true
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event.action != 'closed'
+        with:
+          name: lighthouse-preview
+          path: .lighthouseci
+          # A dot-directory: upload-artifact skips those unless told otherwise.
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

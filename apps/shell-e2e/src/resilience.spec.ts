@@ -40,3 +40,27 @@ test.describe('when the cart micro-frontend is down', () => {
     await expect(page.getByRole('link', { name: 'Bean & Brew' })).toBeVisible();
   });
 });
+
+test.describe('when the reviews micro-frontend is down', () => {
+  test('the product page still renders and can add to the cart', async ({
+    page,
+  }) => {
+    await page.route(
+      (url) =>
+        /(:8103|reviews)/.test(url.host) &&
+        /remoteEntry\.js|mf-manifest\.json/.test(url.pathname),
+      (route) => route.abort('failed'),
+    );
+    await page.goto('/product/house-espresso');
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'House Espresso Blend' }),
+    ).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText(
+      'Reviews is unavailable right now',
+    );
+    await expect(
+      page.getByRole('button', { name: 'Add to cart' }),
+    ).toBeEnabled();
+  });
+});

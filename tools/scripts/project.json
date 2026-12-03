@@ -1,0 +1,14 @@
+{
+  "name": "scripts",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tools/scripts",
+  "projectType": "library",
+  "tags": ["type:tooling"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "node --test", "cwd": "tools/scripts" },
+      "cache": true
+    }
+  }
+}

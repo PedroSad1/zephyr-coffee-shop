@@ -1,5 +1,9 @@
 import { emit, subscribe } from './events';
-import { announceVersion, zephyrBuildNumber } from './versions';
+import {
+  announceVersion,
+  currentAppVersion,
+  zephyrBuildNumber,
+} from './versions';
 import type { AppVersion } from './types';
 
 const cart: AppVersion = {
@@ -73,5 +77,21 @@ describe('zephyrBuildNumber', () => {
     ).toBeUndefined();
     expect(zephyrBuildNumber('http://localhost:8102/', 'cart')).toBeUndefined();
     expect(zephyrBuildNumber('auto', 'cart')).toBeUndefined();
+  });
+});
+
+describe('currentAppVersion', () => {
+  it('reads the build number from the URL the bundle was served from', () => {
+    // Vite bundles have no __webpack_public_path__; they pass import.meta.url.
+    const version = currentAppVersion(
+      'https://sadrabelo-3-unknown-zephyr-coffee-shop-pedrosad1-1a2b3c4d5-ze.zephyrcloud.app/assets/remoteEntry.js',
+    );
+    expect(version).toMatchObject({ app: 'unknown', zephyrBuild: 3 });
+  });
+
+  it('has no build number when served locally', () => {
+    expect(
+      currentAppVersion('http://localhost:8103/src/main.tsx'),
+    ).not.toHaveProperty('zephyrBuild');
   });
 });

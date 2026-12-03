@@ -1,12 +1,12 @@
 import { announceVersion, currentAppVersion } from '@coffee/contracts';
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { reportCartUnavailable } from './cart-availability';
+import { useReportCartUnavailable } from './cart-availability';
 import { Header } from './Header';
 import { NotFoundPage } from './NotFoundPage';
-import { RemoteBoundary } from './RemoteBoundary';
+import { usePreloadOnIntent } from './preload';
+import { Remote } from './Remote';
 import type { RemoteModules } from './remotes';
-import { RemoteSlot } from './RemoteSlot';
 import { VersionFooter } from './VersionFooter';
 
 export interface AppProps {
@@ -15,58 +15,65 @@ export interface AppProps {
 }
 
 export function App({ remotes }: AppProps) {
-  const stopReporting = useRef<(() => void) | null>(null);
-  const onCartRuntimeError = useCallback((error: Error) => {
-    stopReporting.current?.();
-    stopReporting.current = reportCartUnavailable(error.message);
-  }, []);
-  useEffect(() => () => stopReporting.current?.(), []);
+  const onCartRuntimeError = useReportCartUnavailable();
+  // Hovering or focusing a link starts loading the remotes of its route.
+  const preloadOnIntent = usePreloadOnIntent(remotes);
   useEffect(() => announceVersion(currentAppVersion()), []);
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen" {...preloadOnIntent}>
       {/* Headless: owns cart state and answers cart events on every route. */}
-      <RemoteBoundary name="Cart runtime" silent onError={onCartRuntimeError}>
-        <RemoteSlot load={remotes.CartRuntime} />
-      </RemoteBoundary>
+      <Remote
+        name="Cart runtime"
+        load={remotes.CartRuntime}
+        silent
+        onError={onCartRuntimeError}
+      />
       <Header />
       <main className="mx-auto max-w-6xl px-4 py-8">
         {/*
-          Each route's boundary has its own key: route elements share the same component
-          types, so without keys React would reuse the previous route's RemoteSlot (and
-          its already-loaded remote) when navigating.
+          Keys: route elements share the same component type, so without them React
+          would reuse the previous route's Remote (and its loaded module) on navigation.
         */}
         <Routes>
           <Route
             path="/"
             element={
-              <RemoteBoundary key="catalog-page" name="Catalog">
-                <RemoteSlot load={remotes.CatalogPage} />
-              </RemoteBoundary>
+              <Remote key="catalog" name="Catalog" load={remotes.CatalogPage} />
             }
           />
           <Route
             path="/product/:id"
             element={
-              <RemoteBoundary key="product-page" name="Catalog">
-                <RemoteSlot load={remotes.ProductPage} />
-              </RemoteBoundary>
+              <>
+                <Remote
+                  key="product"
+                  name="Catalog"
+                  load={remotes.ProductPage}
+                />
+                {/* A second remote, built with Vite, on the same page. */}
+                <Remote name="Reviews" load={remotes.ProductReviews} />
+              </>
             }
           />
           <Route
             path="/cart"
+            element={<Remote key="cart" name="Cart" load={remotes.CartPage} />}
+          />
+          <Route
+            path="/checkout"
             element={
-              <RemoteBoundary key="cart-page" name="Cart">
-                <RemoteSlot load={remotes.CartPage} />
-              </RemoteBoundary>
+              <Remote
+                key="checkout"
+                name="Checkout"
+                load={remotes.CheckoutPage}
+              />
             }
           />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
       <footer className="border-t border-stone-200 py-6 text-center text-sm text-stone-500">
-        Bean &amp; Brew is a demo of Module Federation micro-frontends deployed
-        with Zephyr Cloud.
         <VersionFooter />
       </footer>
     </div>

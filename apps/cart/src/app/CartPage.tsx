@@ -1,6 +1,12 @@
 import '../styles.css';
-import { Button, Card, EmptyState, Price, formatPrice } from '@coffee/ui';
-import { useState } from 'react';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Price,
+  buttonClassName,
+  formatPrice,
+} from '@coffee/ui';
 import { Link } from 'react-router-dom';
 import { selectSummary } from './cart-state';
 import { getCartStore, useCartState, type CartStore } from './cart-store';
@@ -13,28 +19,9 @@ export interface CartPageProps {
 const linkClass = 'text-brand font-medium underline';
 
 export default function CartPage({ store = getCartStore() }: CartPageProps) {
-  const { lines } = useCartState(store);
-  const [confirmedTotal, setConfirmedTotal] = useState<number | null>(null);
-  const { totalCents } = selectSummary({ lines });
-
-  if (confirmedTotal !== null) {
-    return (
-      <EmptyState
-        title="Thank you for your order!"
-        description={
-          <p role="status">
-            Order total {formatPrice(confirmedTotal)}. This is a demo checkout,
-            so nothing was charged.
-          </p>
-        }
-        action={
-          <Link to="/" className={linkClass}>
-            Keep shopping
-          </Link>
-        }
-      />
-    );
-  }
+  const cart = useCartState(store);
+  const { lines } = cart;
+  const { totalCents } = selectSummary(cart);
 
   if (lines.length === 0) {
     return (
@@ -49,11 +36,6 @@ export default function CartPage({ store = getCartStore() }: CartPageProps) {
       />
     );
   }
-
-  const placeOrder = () => {
-    setConfirmedTotal(totalCents);
-    store.dispatch({ type: 'clear' });
-  };
 
   return (
     <section className="mx-auto max-w-3xl">
@@ -110,9 +92,13 @@ export default function CartPage({ store = getCartStore() }: CartPageProps) {
           Total:{' '}
           <strong data-testid="cart-total">{formatPrice(totalCents)}</strong>
         </p>
-        <Button onClick={placeOrder} className="px-6 py-2.5 text-base">
-          Place order
-        </Button>
+        {/* Placing the order is the checkout micro-frontend's job. */}
+        <Link
+          to="/checkout"
+          className={buttonClassName('primary', 'px-6 py-2.5 text-base')}
+        >
+          Checkout
+        </Link>
       </div>
     </section>
   );

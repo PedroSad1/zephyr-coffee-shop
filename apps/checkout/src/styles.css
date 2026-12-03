@@ -1,0 +1,8 @@
+/*
+ * Remote styles: theme + utilities only. No preflight, so loading this remote never
+ * re-resets the host page's base styles.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@coffee/ui/theme.css';
