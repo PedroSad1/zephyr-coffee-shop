@@ -18,15 +18,18 @@ test.describe('the production shell with this PR’s remotes', () => {
     page,
     servedOverrides,
   }) => {
-    // A product page mounts the catalog, the cart runtime and reviews.
-    await page.goto('/product/kenya-nyeri-aa');
-    await expect(
-      page.getByRole('button', { name: 'Add to cart' }),
-    ).toBeEnabled();
+    // Between them these pages mount every remote: a product page the catalog, the
+    // cart runtime and reviews; the cart and checkout pages their own remotes.
+    for (const path of ['/product/kenya-nyeri-aa', '/cart', '/checkout']) {
+      await page.goto(path);
+      await expect(page.getByRole('main')).not.toBeEmpty();
+    }
 
     // The footer's build numbers come from the URL the browser asked for, which is
     // production's, so the proof is which builds actually answered.
-    expect([...servedOverrides].sort()).toEqual([...swapped].sort());
+    await expect
+      .poll(() => [...servedOverrides].sort())
+      .toEqual([...swapped].sort());
   });
 
   test('browse, add to the cart and see it in the cart page', async ({
