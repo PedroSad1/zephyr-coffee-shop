@@ -145,7 +145,9 @@ change gets tested in the exact combination that would ship.
 
 The budgets were set from production measurements (performance 0.84 / 0.92,
 accessibility 0.96, best practices 0.96, SEO 1.0; about 260 kB of script), so they catch
-a regression without failing on today's numbers.
+a regression without failing on today's numbers. On the GitHub runner the same home
+page scored 0.69–0.74 for performance (first preview run), which is why performance
+warns instead of failing.
 
 ### Cross-version contract test
 
