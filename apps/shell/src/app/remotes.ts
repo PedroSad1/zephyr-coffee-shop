@@ -7,4 +7,5 @@ export interface RemoteModules {
   CartPage: RemoteLoader;
   CartRuntime: RemoteLoader;
   ProductReviews: RemoteLoader;
+  CheckoutPage: RemoteLoader;
 }

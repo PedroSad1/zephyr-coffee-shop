@@ -5,6 +5,16 @@ on:
   push:
     branches: [main]
 
+env:
+  # What the production environment serves; read before each shell build for fallbacks.
+  PRODUCTION_MANIFEST: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json
+
+# An explicit bash runs steps with `-eo pipefail`, so `nx build | tee log` fails when
+# the build does (the implicit default shell runs without pipefail).
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 
@@ -110,9 +120,13 @@ jobs:
 
       # Always rebuilt (it takes seconds): the new shell version is the release
       # candidate, with the exact remote versions it will serve pinned in its manifest.
+      # The candidate falls back to what production serves today if a remote it pins
+      # fails to load (apps/shell/src/app/remote-fallback.ts).
       - name: Deploy the shell (release candidate)
         id: shell
         run: |
+          export REMOTE_FALLBACKS=$(node tools/scripts/remote-fallbacks.mjs "$PRODUCTION_MANIFEST")
+          echo "Fallbacks: $REMOTE_FALLBACKS"
           pnpm nx build shell --output-style=static | tee shell-build.log
           url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
           if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi

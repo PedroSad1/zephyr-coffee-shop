@@ -65,12 +65,13 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
   }
 }
 
-export function selectSummary(state: CartState): CartSummary {
-  return state.lines.reduce<CartSummary>(
-    (summary, line) => ({
-      itemCount: summary.itemCount + line.quantity,
-      totalCents: summary.totalCents + line.priceCents * line.quantity,
-    }),
-    { itemCount: 0, totalCents: 0 },
-  );
+/** The public view of the cart, as sent in `cart:updated`. */
+export function selectSummary(state: CartState): Required<CartSummary> {
+  let itemCount = 0;
+  let totalCents = 0;
+  for (const line of state.lines) {
+    itemCount += line.quantity;
+    totalCents += line.priceCents * line.quantity;
+  }
+  return { itemCount, totalCents, lines: state.lines };
 }
