@@ -1,10 +1,18 @@
-// Exposed by the federation plugin as 'catalog/App'.
-// Consumers render it lazily via `lazyProvider('catalog', 'App')`.
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import CatalogPage from './app/CatalogPage';
+import ProductPage from './app/ProductPage';
+
+/** Standalone development harness: runs the catalog remote on its own, without the shell. */
 export function App() {
   return (
-    <section data-testid="catalog">
-      <h1>Hello from catalog</h1>
-    </section>
+    <BrowserRouter>
+      <main className="p-6">
+        <Routes>
+          <Route path="/" element={<CatalogPage />} />
+          <Route path="/product/:id" element={<ProductPage />} />
+        </Routes>
+      </main>
+    </BrowserRouter>
   );
 }
 

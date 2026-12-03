@@ -1,0 +1,7 @@
+{
+  "name": "rspack-config",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tools/rspack",
+  "projectType": "library",
+  "tags": ["type:tooling"]
+}

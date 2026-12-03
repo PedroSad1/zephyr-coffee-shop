@@ -1,0 +1,103 @@
+# Architecture
+
+Bean & Brew is a small specialty-coffee shop split into three independently deployable
+micro-frontends that are composed at runtime with **Module Federation** and hosted on
+**Zephyr Cloud**.
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    Shell["shell (host)<br/>layout · routing · header"]
+    Catalog["catalog (remote)<br/>CatalogPage · ProductPage"]
+    Cart["cart (remote)<br/>CartPage · CartRuntime"]
+    Bus(("window<br/>CustomEvents"))
+  end
+  Zephyr[("Zephyr Cloud<br/>immutable versions + tags")]
+
+  Zephyr -- "mf-manifest.json (resolved version)" --> Shell
+  Shell -- "import('catalog/…')" --> Catalog
+  Shell -- "import('cart/…')" --> Cart
+  Catalog -- "cart:add" --> Bus
+  Bus -- "cart:add / cart:sync-request" --> Cart
+  Cart -- "cart:updated" --> Bus
+  Bus -- "cart:updated / cart:unavailable" --> Shell
+```
+
+## Ownership
+
+| App / library           | Owns                                                                        | Exposes / exports                          |
+| ----------------------- | --------------------------------------------------------------------------- | ------------------------------------------ |
+| `apps/shell` (host)     | Page layout, routing, header cart counter, failure isolation of remotes     | –                                          |
+| `apps/catalog`          | Product list, roast filter (URL `?roast=`), product detail, "Add to cart"   | `./CatalogPage`, `./ProductPage`           |
+| `apps/cart`             | **The only owner of cart state**: reducer, persistence, cart page, checkout | `./CartPage`, `./CartRuntime` (headless)   |
+| `libs/shared/contracts` | Domain types and the typed event contract                                   | `emit`, `subscribe`, `CartEventMap`, types |
+| `libs/shared/data`      | Static catalog data (no backend)                                            | `products`, `findProduct`, `roasts`        |
+| `libs/shared/ui`        | Design system: tokens, `Button`, `Card`, `Badge`, `Price`, `EmptyState`     | components, `formatPrice`, `theme.css`     |
+| `tools/rspack`          | One Rspack + Module Federation config used by all three apps                | `createAppConfig`                          |
+
+Rules enforced by ESLint (`@nx/enforce-module-boundaries`): apps may import only shared
+libraries (`type:lib`) and build tooling (`type:tooling`), never each other. The only
+way micro-frontends talk is the event contract below.
+
+## Event contract
+
+Defined once in [`libs/shared/contracts`](../libs/shared/contracts/src/lib/types.ts) and
+dispatched as `CustomEvent`s on `window`. Changes must stay backward compatible (add
+optional fields; never rename or remove), because each app is deployed on its own.
+
+| Event               | Payload                                     | Emitted by                        | Listened to by          |
+| ------------------- | ------------------------------------------- | --------------------------------- | ----------------------- |
+| `cart:add`          | `{ productId, name, priceCents, quantity }` | catalog                           | cart (`CartRuntime`)    |
+| `cart:updated`      | `{ itemCount, totalCents }`                 | cart, on start / change / request | shell header, catalog   |
+| `cart:sync-request` | `{}`                                        | shell header, catalog (on mount)  | cart; shell (when down) |
+| `cart:unavailable`  | `{ reason }`                                | shell, when the cart remote fails | catalog                 |
+
+### Why a sync request?
+
+Remotes load lazily, so there is no guaranteed mount order. A listener that mounts after
+the cart announced its state would miss it. Every late listener therefore subscribes
+first and then emits `cart:sync-request`; whoever knows the answer replies.
+
+```mermaid
+sequenceDiagram
+  participant H as Shell header
+  participant R as CartRuntime (cart)
+  participant C as Catalog
+  R->>R: mount, hydrate from localStorage
+  R-->>H: cart:updated (nobody listening yet)
+  H->>H: mount, subscribe(cart:updated)
+  H->>R: cart:sync-request
+  R->>H: cart:updated {itemCount: 2}
+  C->>R: cart:add {productId…}
+  R->>H: cart:updated {itemCount: 3}
+```
+
+## Failure isolation
+
+Each remote renders inside a `RemoteBoundary` (Suspense + error boundary):
+
+- **Loading** shows "Loading Catalog…", **failure** shows "Catalog is unavailable right
+  now" with a _Try again_ button. Header, footer and other routes keep working.
+- The headless `CartRuntime` fails **silently**; the shell then announces
+  `cart:unavailable` and keeps answering sync requests with it, so the catalog disables
+  "Add to cart" with an explanation even if it mounts later.
+- Lazy remote components are cached outside React state, so a failing remote is
+  requested once (not in a loop) and again only when the user retries.
+- Module Federation runs with `shareStrategy: 'loaded-first'`. The default
+  (`version-first`) fetches every remote's manifest while the host boots, so one
+  unreachable remote would reject the bootstrap and blank the page before any boundary
+  exists. With `loaded-first` each remote is fetched on its first import, inside its
+  boundary. Local development loads remotes through `mf-manifest.json` like production,
+  so the Playwright resilience tests cover this path.
+
+## Shared dependencies
+
+`react`, `react-dom` and `react-router-dom` are Module Federation **singletons**: one
+copy on the page, one router context shared by host and remotes. Shared libraries in
+`libs/` are workspace source packages compiled into each app.
+
+## Styling
+
+Tailwind CSS v4 with shared design tokens (`@coffee/ui/theme.css`). The shell ships the
+global reset (preflight); remotes ship only theme + utilities, so loading a remote never
+re-resets the host page.
