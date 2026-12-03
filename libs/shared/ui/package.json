@@ -1,0 +1,14 @@
+{
+  "name": "@coffee/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/styles/theme.css"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

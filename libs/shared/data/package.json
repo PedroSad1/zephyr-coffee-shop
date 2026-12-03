@@ -1,0 +1,13 @@
+{
+  "name": "@coffee/data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@coffee/contracts": "workspace:*"
+  }
+}
