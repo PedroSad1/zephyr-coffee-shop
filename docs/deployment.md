@@ -103,7 +103,15 @@ How it was set up (dashboard, `shell` application → **DevOps** → **Environme
 
 To release a new remote version, open the environment → **Dependencies** tab
 ("Resolved Remote Dependencies"), expand `cart`, pick the new version in **Search
-versions…** and publish. The environment URL then serves the new cart; no build ran.
+versions…**, then **Save Changes** and **Accept Changes**. The environment URL then
+serves the new cart; no build ran.
+
+**The environment keeps its own dependency versions.** They are resolved when the
+environment is created and do not follow later changes to its shell version: pointing
+`production` at a newer shell (Configuration → **Value** → **Publish changes**) leaves
+`catalog` and `cart` where they were. After moving the shell, open **Dependencies** and
+pick the remote versions you want too. Check the result in the environment's
+`zephyr-manifest.json`: each remote's `remote_entry_url` is what the browser loads.
 
 **Rollback** is the same action with the previous version. Versions are immutable, so
 the old one is exactly what shipped before.
@@ -119,12 +127,12 @@ shell. Timeouts are longer in this mode because remotes come over the network.
 
 ## Troubleshooting
 
-| Symptom                                  | Cause and fix                                                                                                                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ZE10014` / `ZE10015`                    | No git repository or no `origin` remote. Commit and add the GitHub remote.                                                                                                           |
-| `ZE10019` while creating an application  | Transient on first upload of a new app. Run the build again.                                                                                                                         |
-| `ZE40001` resolving `catalog@latest`     | `latest` is not a built-in tag. Use `*`, or create a tag with that name in the dashboard.                                                                                            |
-| Build succeeds but nothing uploads       | `ZE_DISABLED=true` is set, or the build ran in development mode. Build caching is off in `nx.json` because every production build is a deploy, so a cache hit cannot skip an upload. |
-| CI deploy fails with an auth error       | `ZEPHYR_CI_TOKEN` is missing or expired; create a new token and update the secret.                                                                                                   |
-| Whole page blank when one remote is down | Fixed: Module Federation uses `shareStrategy: 'loaded-first'`, so remotes load on first use and fail inside an error boundary.                                                       |
-| Shell shows an old remote                | Expected: shell builds pin remote versions. Rebuild the shell or move the environment's dependency.                                                                                  |
+| Symptom                                  | Cause and fix                                                                                                                                                                                 |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ZE10014` / `ZE10015`                    | No git repository or no `origin` remote. Commit and add the GitHub remote.                                                                                                                    |
+| `ZE10019` while creating an application  | Transient on first upload of a new app. Run the build again.                                                                                                                                  |
+| `ZE40001` resolving `catalog@latest`     | `latest` is not a built-in tag. Use `*`, or create a tag with that name in the dashboard.                                                                                                     |
+| Build succeeds but nothing uploads       | `ZE_DISABLED=true` is set, or the build ran in development mode. Build caching is off in `nx.json` because every production build is a deploy, so a cache hit cannot skip an upload.          |
+| CI deploy fails with an auth error       | `ZEPHYR_CI_TOKEN` is missing or expired; create a new token and update the secret.                                                                                                            |
+| Whole page blank when one remote is down | Fixed: Module Federation uses `shareStrategy: 'loaded-first'`, so remotes load on first use and fail inside an error boundary.                                                                |
+| Shell shows an old remote                | Expected: shell builds pin remote versions. Rebuild the shell, or pick the remote in the environment's **Dependencies** tab (it is not updated when the environment's shell version changes). |
