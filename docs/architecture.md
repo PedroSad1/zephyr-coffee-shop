@@ -40,7 +40,19 @@ flowchart LR
 
 Rules enforced by ESLint (`@nx/enforce-module-boundaries`): apps may import only shared
 libraries (`type:lib`) and build tooling (`type:tooling`), never each other. The only
-way micro-frontends talk is the event contract below.
+way micro-frontends talk is the event contract below. Inside the shared libraries,
+`layer:*` tags keep the dependency direction one-way:
+
+| Library     | Tag               | May depend on     |
+| ----------- | ----------------- | ----------------- |
+| `contracts` | `layer:contracts` | nothing           |
+| `ui`        | `layer:ui`        | nothing           |
+| `data`      | `layer:data`      | `layer:contracts` |
+
+Each library's `src/index.ts` lists its public API by name (no `export *`), so an
+internal helper cannot become part of a cross-deployment contract by accident. The
+target structure, and what is deliberately left as it is, is in
+[`architecture/FEATURE-ARCH-TARGET.md`](architecture/FEATURE-ARCH-TARGET.md).
 
 ## Event contract
 
@@ -122,7 +134,8 @@ What makes this work:
 - Same federation name (`reviews`) in the Vite config, the shell's remotes,
   `zephyr:dependencies` and the package name.
 - Same singletons and version ranges as the Rspack apps, so React and the router
-  are shared across bundlers: one React on the page, one router context.
+  are shared across bundlers: one React on the page, one router context. Both configs
+  import them from one place, [`tools/rspack/shared.ts`](../tools/rspack/shared.ts).
 - Chunks are emitted with relative URLs (`renderBuiltUrl`), so they load from the
   remote's own origin.
 - Vite bundles have no webpack public path; `ProductReviews` passes `import.meta.url`
@@ -133,6 +146,11 @@ What makes this work:
 `react`, `react-dom` and `react-router-dom` are Module Federation **singletons**: one
 copy on the page, one router context shared by host and remotes. Shared libraries in
 `libs/` are workspace source packages compiled into each app.
+
+The Rspack apps enable `experiments.asyncStartup`: the federation runtime initialises
+the shared scope before the entry module runs, so `src/main.tsx` imports React directly.
+Without it, each app would need the classic `index.ts` → `import('./bootstrap')`
+indirection to keep shared modules from being evaluated too early.
 
 ## Styling
 
