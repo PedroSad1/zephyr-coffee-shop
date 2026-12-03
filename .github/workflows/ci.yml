@@ -9,6 +9,12 @@ env:
   # What the production environment serves; read before each shell build for fallbacks.
   PRODUCTION_MANIFEST: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json
 
+# An explicit bash runs steps with `-eo pipefail`, so `nx build | tee log` fails when
+# the build does (the implicit default shell runs without pipefail).
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 

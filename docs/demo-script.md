@@ -43,7 +43,9 @@ Open the production environment: <https://production-shell-zephyr-coffee-shop-pe
 - Make a visible change in `apps/cart` (e.g. the checkout button text), commit, push,
   open the pull request.
 - The PR gets a **preview comment** from Zephyr: open the preview, the change is there.
-  The `Preview` run also ran Playwright against it.
+  The `Preview` run also ran Playwright against it, then ran the **contract test**:
+  the production shop with this PR's cart swapped in, proving the new cart works with
+  the shell already live before it is released on its own.
 - Merge. On `main`, `deploy` builds **only `cart`** among the remotes, plus the
   release-candidate shell; `verify-release` turns green.
 - Dashboard → `shell` → DevOps → Environments → `production` → **Dependencies** →

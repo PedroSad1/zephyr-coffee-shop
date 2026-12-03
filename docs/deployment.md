@@ -133,7 +133,10 @@ change gets tested in the exact combination that would ship.
    preview environments when the PR closes.
 5. Runs the Playwright suite against the preview, including the axe accessibility
    checks.
-6. Runs Lighthouse on the home and product pages (3 runs each, desktop) and asserts the
+6. Runs the **cross-version contract test**: the production shop, with every request
+   for a remote this PR rebuilt answered by the PR's build (see
+   [Cross-version contract test](#cross-version-contract-test)).
+7. Runs Lighthouse on the home and product pages (3 runs each, desktop) and asserts the
    budgets in [`lighthouserc.json`](../lighthouserc.json): accessibility ≥ 0.95, best
    practices ≥ 0.9 and SEO ≥ 0.9 fail the job; performance < 0.8 and more than 450 kB
    of script only warn, because timings on a shared runner are noisy. The reports are
@@ -145,6 +148,47 @@ accessibility 0.96, best practices 0.96, SEO 1.0; about 260 kB of script), so th
 a regression without failing on today's numbers. On the GitHub runner the same home
 page scored 0.69–0.74 for performance (first preview run), which is why performance
 warns instead of failing.
+
+### Cross-version contract test
+
+A remote is released on its own (see
+[Releasing a remote without rebuilding the shell](#releasing-a-remote-without-rebuilding-the-shell)),
+so it has to work with the shell production serves today, not only with the shell in
+its own PR. The preview's own tests cannot show that: the preview shell is built from
+the PR.
+
+1. The remote builds' output is saved to `remotes-build.log`.
+   [`tools/scripts/remote-overrides.mjs`](../tools/scripts/remote-overrides.mjs) reads
+   the URL of each deployed remote from it, and the origin production loads that remote
+   from in the production `zephyr-manifest.json`. It prints `{ productionOrigin:
+prOrigin }`.
+2. `contract.spec.ts` runs against the production URL with `E2E_REMOTE_OVERRIDES` set
+   to that map. The fixture in
+   [`remote-overrides.ts`](../apps/shell-e2e/src/remote-overrides.ts) answers every
+   request to a production remote origin (its `remoteEntry.js` and the chunks it loads)
+   with the same path from the PR's build. Nothing is deployed or changed in
+   production.
+3. The tests assert only what the live shell has always offered: browsing, adding to
+   the cart, and the cart page across a reload. The first one also checks that each
+   swapped build actually answered requests, so a swap that silently did nothing fails
+   the job.
+
+It is skipped when the PR changed no remote production serves, e.g. a new remote or a
+shell-only change. The Vite remote (`reviews`) is not in the production manifest's
+dependencies, so it is not swapped.
+
+To run it locally against production, with the log of a local build:
+
+```bash
+pnpm nx run-many -t build --projects=cart,catalog --output-style=static | tee remotes-build.log
+```
+
+```bash
+E2E_BASE_URL=https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app \
+E2E_REMOTE_OVERRIDES=$(node tools/scripts/remote-overrides.mjs \
+  https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json remotes-build.log) \
+pnpm nx e2e shell-e2e --skip-nx-cache -- src/contract.spec.ts
+```
 
 Previews never reach `main`: main builds resolve remotes only through the `main` tag.
 Pull requests from forks are skipped, because they cannot read the Zephyr token.

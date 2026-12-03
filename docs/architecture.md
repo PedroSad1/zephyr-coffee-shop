@@ -81,6 +81,10 @@ or catalog built before it ignores it; a checkout talking to a cart built before
 instead of showing an empty order. Neither side has to be released first. See
 [ADR 0005](adr/0005-checkout-remote-and-contract-evolution.md).
 
+Every pull request checks this against the real thing: its remotes run inside the shell
+production serves, in the
+[cross-version contract test](deployment.md#cross-version-contract-test).
+
 ### Why a sync request?
 
 Remotes load lazily, so there is no guaranteed mount order. A listener that mounts after
