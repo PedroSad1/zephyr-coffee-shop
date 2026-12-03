@@ -16,6 +16,7 @@ const working: RemoteModules = {
   CartPage: page('cart page'),
   CartRuntime: async () => ({ default: () => null }),
   ProductReviews: page('product reviews'),
+  CheckoutPage: page('checkout page'),
 };
 
 function renderAt(url: string, remotes: RemoteModules = working) {
@@ -36,6 +37,7 @@ describe('App routing', () => {
     ['/', 'catalog page'],
     ['/product/colombia-huila', 'product page'],
     ['/cart', 'cart page'],
+    ['/checkout', 'checkout page'],
   ])('renders the right micro-frontend at %s', async (url, text) => {
     renderAt(url);
     expect(await screen.findByText(text)).toBeInTheDocument();

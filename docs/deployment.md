@@ -23,6 +23,7 @@ account is involved.
    "zephyr:dependencies": {
      "catalog": "catalog@main",
      "cart": "cart@main",
+     "checkout": "checkout@main",
      "reviews": "reviews@main"
    }
    ```
@@ -49,7 +50,7 @@ account is involved.
 Remotes go first: the shell can only resolve versions that already exist.
 
 ```bash
-pnpm nx run-many -t build -p catalog cart reviews
+pnpm nx run-many -t build -p catalog cart checkout reviews
 ```
 
 Then, in the dashboard, create the `main` tag on each remote (application → **DevOps**
@@ -62,7 +63,7 @@ latest builds instead:
 node tools/scripts/use-latest-remote.mjs apps/shell/package.json catalog
 ```
 
-(repeat for `cart` and `reviews`, then `git checkout apps/shell/package.json` after
+(repeat for `cart`, `checkout` and `reviews`, then `git checkout apps/shell/package.json` after
 the build)
 
 ```bash
@@ -72,6 +73,21 @@ pnpm nx build shell
 The first build opens a browser to sign in to Zephyr; later builds reuse the session.
 Each build prints the URL of the new version and, for the shell, the remote version it
 pinned for each remote. The shell's URL is the shop.
+
+### Adding a remote
+
+What adding `checkout` took, in order:
+
+1. The app, its `exposes`, and the shell's route, loader, type declaration and dev
+   remote; `"checkout": "checkout@main"` in the shell's `zephyr:dependencies`.
+2. Open the pull request: the Preview workflow uploads the new remote (creating the
+   Zephyr application) and builds a preview shell against it (`checkout@*`).
+3. In the dashboard, create the `main` tag on the new application (conditions as
+   above). It matches nothing until the merge; "Create anyway".
+4. Merge: `deploy` builds the affected remotes first, so `checkout@main` resolves when
+   the release-candidate shell builds.
+5. When promoting the candidate, add the new remote in the environment's
+   **Dependencies** tab too.
 
 ## Continuous deployment
 

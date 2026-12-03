@@ -44,18 +44,34 @@ test.describe('shopping flow', () => {
       page.getByRole('link', { name: 'Cart, 4 items' }),
     ).toBeVisible();
 
-    // Check out.
+    // Check out in the checkout micro-frontend; it reads the lines from the cart.
+    await page.getByRole('link', { name: 'Checkout' }).click();
+    await expect(page).toHaveURL(/\/checkout$/);
+    await page.getByLabel('Full name').fill('Ada Lovelace');
+    await page.getByLabel('Email').fill('ada@example.com');
+    await page.getByLabel('Street address').fill('12 Analytical Row');
+    await page.getByLabel('City').fill('London');
+    await page.getByLabel('Postal code').fill('NW1 2DB');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    // $66.40 is above the free-delivery threshold.
+    await expect(page.getByLabel(/standard/i)).toBeChecked();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    const summary = page.getByRole('region', { name: 'Order summary' });
+    await expect(summary).toContainText('Sumatra Mandheling × 1');
+    await expect(summary).toContainText('Colombia Huila × 3');
+    await expect(summary).toContainText('DeliveryFree');
     await page.getByRole('button', { name: 'Place order' }).click();
     await expect(
-      page.getByRole('heading', { name: /thank you/i }),
+      page.getByRole('heading', { name: 'Thank you, Ada!' }),
     ).toBeVisible();
     await expect(page.getByRole('status')).toContainText('$66.40');
+    // The cart (another micro-frontend) emptied itself on checkout:completed.
     await expect(
       page.getByRole('link', { name: 'Cart', exact: true }),
     ).toBeVisible();
 
     // The cart stays empty after a reload.
-    await page.reload();
+    await page.goto('/cart');
     await expect(
       page.getByRole('heading', { name: 'Your cart is empty' }),
     ).toBeVisible();

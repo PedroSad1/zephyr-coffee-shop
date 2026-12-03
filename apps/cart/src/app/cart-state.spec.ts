@@ -135,10 +135,18 @@ describe('selectSummary', () => {
         { ...kenya, quantity: 1 },
       ],
     };
-    expect(selectSummary(state)).toEqual({ itemCount: 3, totalCents: 6230 });
+    expect(selectSummary(state)).toEqual({
+      itemCount: 3,
+      totalCents: 6230,
+      lines: state.lines,
+    });
   });
 
   it('is zero for an empty cart', () => {
-    expect(selectSummary(emptyCart)).toEqual({ itemCount: 0, totalCents: 0 });
+    expect(selectSummary(emptyCart)).toEqual({
+      itemCount: 0,
+      totalCents: 0,
+      lines: [],
+    });
   });
 });

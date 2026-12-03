@@ -5,7 +5,7 @@ the repository root, the Zephyr dashboard signed in, cart cleared in the deploye
 
 ## 1. Architecture and repository (0:00–0:45)
 
-- README diagram: one host, three remotes (one built with Vite), Zephyr in front,
+- README diagram: one host, four remotes (one built with Vite), Zephyr in front,
   events between them.
 - `apps/` and `libs/shared/`; point at `tools/rspack/create-app-config.ts`:
   one config for all apps, `withZephyr()` on production builds, singleton React.
@@ -32,7 +32,11 @@ Open the production environment: <https://production-shell-zephyr-coffee-shop-pe
 
 - Filter by roast (URL changes to `?roast=light`), open a product (deep link works).
 - Add two coffees: header counter updates — catalog and cart talk only through events.
-- Reload: the cart persists. Checkout: confirmation and total.
+- Reload: the cart persists.
+- **Checkout** (a fifth micro-frontend): fill the shipping form (submit it empty first:
+  every error, focus on the first), pick a delivery option (free above $40), review,
+  place the order. The header counter drops to zero: the cart emptied itself on
+  `checkout:completed`; the checkout never touched the cart's storage.
 
 ## 4. Ship only the cart (2:45–3:45)
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Bean & Brew is a small specialty-coffee shop split into four independently deployable
+Bean & Brew is a small specialty-coffee shop split into five independently deployable
 micro-frontends that are composed at runtime with **Module Federation** and hosted on
 **Zephyr Cloud**.
 
@@ -10,6 +10,7 @@ flowchart LR
     Shell["shell (host)<br/>layout · routing · header"]
     Catalog["catalog (remote)<br/>CatalogPage · ProductPage"]
     Cart["cart (remote)<br/>CartPage · CartRuntime"]
+    Checkout["checkout (remote)<br/>CheckoutPage"]
     Reviews["reviews (remote, Vite)<br/>ProductReviews"]
     Bus(("window<br/>CustomEvents"))
   end
@@ -18,6 +19,7 @@ flowchart LR
   Zephyr -- "mf-manifest.json (resolved version)" --> Shell
   Shell -- "import('catalog/…')" --> Catalog
   Shell -- "import('cart/…')" --> Cart
+  Shell -- "import('checkout/…')" --> Checkout
   Shell -- "import('reviews/…')" --> Reviews
   Catalog -- "cart:add" --> Bus
   Bus -- "cart:add / cart:sync-request" --> Cart
@@ -32,6 +34,7 @@ flowchart LR
 | `apps/shell` (host)     | Page layout, routing, header cart counter, failure isolation of remotes     | –                                          |
 | `apps/catalog`          | Product list, roast filter (URL `?roast=`), product detail, "Add to cart"   | `./CatalogPage`, `./ProductPage`           |
 | `apps/cart`             | **The only owner of cart state**: reducer, persistence, cart page, checkout | `./CartPage`, `./CartRuntime` (headless)   |
+| `apps/checkout`         | Placing an order: shipping details, delivery, review, confirmation          | `./CheckoutPage`                           |
 | `apps/reviews` (Vite)   | Customer reviews of a product, shown under the product page                 | `./ProductReviews`                         |
 | `libs/shared/contracts` | Domain types and the typed event contract                                   | `emit`, `subscribe`, `CartEventMap`, types |
 | `libs/shared/data`      | Static catalog data (no backend)                                            | `products`, `findProduct`, `roasts`        |
@@ -60,14 +63,23 @@ Defined once in [`libs/shared/contracts`](../libs/shared/contracts/src/lib/types
 dispatched as `CustomEvent`s on `window`. Changes must stay backward compatible (add
 optional fields; never rename or remove), because each app is deployed on its own.
 
-| Event                 | Payload                                     | Emitted by                        | Listened to by          |
-| --------------------- | ------------------------------------------- | --------------------------------- | ----------------------- |
-| `cart:add`            | `{ productId, name, priceCents, quantity }` | catalog                           | cart (`CartRuntime`)    |
-| `cart:updated`        | `{ itemCount, totalCents }`                 | cart, on start / change / request | shell header, catalog   |
-| `cart:sync-request`   | `{}`                                        | shell header, catalog (on mount)  | cart; shell (when down) |
-| `cart:unavailable`    | `{ reason }`                                | shell, when the cart remote fails | catalog                 |
-| `app:version`         | `{ app, commit, builtAt, zephyrBuild? }`    | every app, on mount / on request  | shell footer            |
-| `app:version-request` | `{}`                                        | shell footer (on mount)           | every app               |
+| Event                 | Payload                                     | Emitted by                                 | Listened to by                  |
+| --------------------- | ------------------------------------------- | ------------------------------------------ | ------------------------------- |
+| `cart:add`            | `{ productId, name, priceCents, quantity }` | catalog                                    | cart (`CartRuntime`)            |
+| `cart:updated`        | `{ itemCount, totalCents, lines? }`         | cart, on start / change / request          | shell header, catalog, checkout |
+| `cart:sync-request`   | `{}`                                        | shell header, catalog, checkout (on mount) | cart; shell (when down)         |
+| `cart:unavailable`    | `{ reason }`                                | shell, when the cart remote fails          | catalog, checkout               |
+| `checkout:completed`  | `{ orderId, totalCents }`                   | checkout, when an order is placed          | cart (empties itself)           |
+| `app:version`         | `{ app, commit, builtAt, zephyrBuild? }`    | every app, on mount / on request           | shell footer                    |
+| `app:version-request` | `{}`                                        | shell footer (on mount)                    | every app                       |
+
+### Evolving the contract: `lines`
+
+`lines` was added to `cart:updated` for the checkout, as an **optional** field. A shell
+or catalog built before it ignores it; a checkout talking to a cart built before it gets
+`cart:updated` without `lines` and says the cart version does not support checkout yet,
+instead of showing an empty order. Neither side has to be released first. See
+[ADR 0005](adr/0005-checkout-remote-and-contract-evolution.md).
 
 ### Why a sync request?
 

@@ -30,6 +30,7 @@
   "zephyr:dependencies": {
     "catalog": "catalog@main",
     "cart": "cart@main",
-    "reviews": "reviews@main"
+    "reviews": "reviews@main",
+    "checkout": "checkout@main"
   }
 }

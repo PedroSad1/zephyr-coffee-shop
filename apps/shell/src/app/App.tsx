@@ -57,6 +57,16 @@ export function App({ remotes }: AppProps) {
             path="/cart"
             element={<Remote key="cart" name="Cart" load={remotes.CartPage} />}
           />
+          <Route
+            path="/checkout"
+            element={
+              <Remote
+                key="checkout"
+                name="Checkout"
+                load={remotes.CheckoutPage}
+              />
+            }
+          />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
