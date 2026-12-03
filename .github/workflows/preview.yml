@@ -1,0 +1,93 @@
+name: Preview
+
+# Every pull request gets its own deployed shop on Zephyr, tested end to end and linked
+# from a comment on the PR. Nothing here touches `main` builds: the shell on main
+# resolves remotes through the `main` tag, which only matches CI builds of main.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Deploy and test a preview
+    # Secrets are not available to pull requests from forks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      ZE_CI_TOKEN: ${{ secrets.ZEPHYR_CI_TOKEN }}
+      ZE_FAIL_BUILD: 'true'
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event.action != 'closed'
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        if: github.event.action != 'closed'
+
+      - uses: actions/setup-node@v5
+        if: github.event.action != 'closed'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - if: github.event.action != 'closed'
+        run: pnpm install --frozen-lockfile
+
+      - uses: nrwl/nx-set-shas@v4
+        if: github.event.action != 'closed'
+
+      - name: Deploy the remotes this PR changed
+        if: github.event.action != 'closed'
+        run: pnpm nx affected -t build --exclude=shell --output-style=static
+
+      # The preview shell loads this PR's build of every remote it changed, and the
+      # `main` build of the others. Only this job's checkout is edited.
+      - name: Point the preview shell at this PR's remotes
+        if: github.event.action != 'closed'
+        run: |
+          for app in $(pnpm --silent nx show projects --affected --type app --withTarget build --exclude shell,shell-e2e); do
+            node tools/scripts/use-latest-remote.mjs apps/shell/package.json "$app"
+          done
+          node -e "console.log(require('./apps/shell/package.json')['zephyr:dependencies'])"
+
+      - name: Deploy the preview shell
+        id: shell
+        if: github.event.action != 'closed'
+        run: |
+          pnpm nx build shell --output-style=static | tee shell-build.log
+          url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
+          if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: <$url>" >> "$GITHUB_STEP_SUMMARY"
+
+      # Posts (and keeps updating) one comment with the preview links, and removes
+      # the preview environments when the PR is closed.
+      - name: Comment the preview links
+        uses: ZephyrCloudIO/zephyr-preview-environment-action@v1.0.1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - if: github.event.action != 'closed'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: End-to-end tests against the preview
+        if: github.event.action != 'closed'
+        run: pnpm nx e2e shell-e2e --output-style=static
+        env:
+          E2E_BASE_URL: ${{ steps.shell.outputs.url }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-preview
+          path: apps/shell-e2e/playwright-report
+          retention-days: 7

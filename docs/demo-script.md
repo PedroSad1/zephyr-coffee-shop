@@ -5,10 +5,12 @@ the repository root, the Zephyr dashboard signed in, cart cleared in the deploye
 
 ## 1. Architecture and repository (0:00–0:45)
 
-- README diagram: one host, two remotes, Zephyr in front, events between them.
+- README diagram: one host, three remotes (one built with Vite), Zephyr in front,
+  events between them.
 - `apps/` and `libs/shared/`; point at `tools/rspack/create-app-config.ts`:
   one config for all apps, `withZephyr()` on production builds, singleton React.
-- `apps/shell/package.json` → `zephyr:dependencies`: no remote URL in code.
+- `apps/shell/package.json` → `zephyr:dependencies`: no remote URL in code, `@main` tags.
+- `apps/reviews/vite.config.ts`: a Vite remote consumed by the Rspack shell.
 
 ## 2. Deploy (0:45–1:45)
 
@@ -20,8 +22,9 @@ pnpm nx build cart
 
 - Point at the output: the Zephyr version URL printed by the plugin.
 - Zephyr dashboard → the three applications and their versions.
-- GitHub → Actions → the `CI` run on `main`: its `deploy` job (after checks and e2e) runs `nx affected -t build`
-  with the `ZEPHYR_CI_TOKEN` secret.
+- GitHub → Actions → the `CI` run on `main`: `deploy` uploads the changed remotes and a
+  release-candidate shell; `verify-release` runs Playwright against it. Open its summary:
+  candidate URL and the remote versions it pins.
 
 ## 3. The app running (1:45–2:45)
 
@@ -34,8 +37,11 @@ Open the production environment: <https://production-shell-zephyr-coffee-shop-pe
 ## 4. Ship only the cart (2:45–3:45)
 
 - Make a visible change in `apps/cart` (e.g. the checkout button text), commit, push,
-  merge the pull request.
-- Actions: CI on the PR, then the `deploy` job on `main`; its log shows **only `cart`** built.
+  open the pull request.
+- The PR gets a **preview comment** from Zephyr: open the preview, the change is there.
+  The `Preview` run also ran Playwright against it.
+- Merge. On `main`, `deploy` builds **only `cart`** among the remotes, plus the
+  release-candidate shell; `verify-release` turns green.
 - Dashboard → `shell` → DevOps → Environments → `production` → **Dependencies** →
   expand `cart` → pick the new version in _Search versions…_ → **Save Changes** →
   **Accept Changes**.

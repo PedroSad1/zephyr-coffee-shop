@@ -38,7 +38,7 @@ jobs:
       - run: pnpm exec prettier --check .
 
       # Zephyr upload is skipped here: pull requests only verify the build.
-      - run: pnpm nx affected -t lint typecheck test build
+      - run: pnpm nx affected -t lint typecheck test build --output-style=static
         env:
           ZE_DISABLED: 'true'
 
@@ -59,7 +59,7 @@ jobs:
 
       - run: pnpm exec playwright install --with-deps chromium
 
-      - run: pnpm nx e2e shell-e2e
+      - run: pnpm nx e2e shell-e2e --output-style=static
         env:
           ZE_DISABLED: 'true'
 
@@ -70,17 +70,20 @@ jobs:
           path: apps/shell-e2e/playwright-report
           retention-days: 7
 
-  # Every merge to main deploys only the apps it affected, and only after every check
-  # above passed. Each build becomes a new immutable Zephyr version; which version is
-  # live is decided by Zephyr environments.
+  # Every merge to main uploads the remotes it affected, then a new shell that pins the
+  # latest `main` build of every remote: one release candidate per merge. Nothing here
+  # changes what users see; the Zephyr `production` environment does, after the
+  # candidate passed `verify-release`.
   deploy:
-    name: Deploy affected apps to Zephyr
+    name: Deploy to Zephyr
     needs: [checks, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-main
       cancel-in-progress: false
+    outputs:
+      shell-url: ${{ steps.shell.outputs.url }}
     env:
       ZE_CI_TOKEN: ${{ secrets.ZEPHYR_CI_TOKEN }}
       ZE_FAIL_BUILD: 'true'
@@ -100,12 +103,66 @@ jobs:
 
       - uses: nrwl/nx-set-shas@v4
 
-      # Remotes first: the shell resolves `cart@*` / `catalog@*` when it is built, so
-      # it must see the versions uploaded by this same run. The shell has no build-time
-      # edge to the remotes in the Nx graph, so the order is explicit here. A change to
-      # one remote uploads only that remote; the second step is then a no-op.
+      # Remotes first: the shell resolves `<remote>@main` while it builds, so it must
+      # see the versions uploaded by this same run. Only affected remotes upload.
       - name: Deploy affected remotes
-        run: pnpm nx affected -t build --exclude=shell
+        run: pnpm nx affected -t build --exclude=shell --output-style=static
 
-      - name: Deploy the shell if affected
-        run: pnpm nx affected -t build --exclude=catalog,cart
+      # Always rebuilt (it takes seconds): the new shell version is the release
+      # candidate, with the exact remote versions it will serve pinned in its manifest.
+      - name: Deploy the shell (release candidate)
+        id: shell
+        run: |
+          pnpm nx build shell --output-style=static | tee shell-build.log
+          url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
+          if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  # Quality gate on the deployed candidate: the full Playwright suite, including the
+  # resilience tests, against the real Zephyr URLs.
+  verify-release:
+    name: Verify release candidate
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm nx e2e shell-e2e --output-style=static
+        env:
+          E2E_BASE_URL: ${{ needs.deploy.outputs.shell-url }}
+
+      - name: Summary
+        if: always()
+        env:
+          SHELL_URL: ${{ needs.deploy.outputs.shell-url }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "## Release candidate"
+            echo
+            echo "Shell: <$SHELL_URL> · e2e: **$OUTCOME**"
+            echo
+            echo "Its remotes: <$SHELL_URL/zephyr-manifest.json>"
+            echo
+            echo "To release it, in Zephyr: shell → DevOps → Environments → production →"
+            echo "Configuration → Value = this shell version → Publish changes, then"
+            echo "Dependencies → pick the same remote versions → Save Changes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-release
+          path: apps/shell-e2e/playwright-report
+          retention-days: 7

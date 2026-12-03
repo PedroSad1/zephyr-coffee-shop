@@ -1,12 +1,14 @@
 # Bean & Brew — micro-frontends on Zephyr Cloud
 
-A small specialty-coffee shop built as **three independently deployable React
+A small specialty-coffee shop built as **four independently deployable React
 micro-frontends**, composed at runtime with **Module Federation** and deployed with
 **Zephyr Cloud's default cloud integration** (no cloud account of our own).
 
 - `shell` (host) — layout, routing, header with a live cart counter, failure isolation.
 - `catalog` (remote) — product list, roast filter, product detail, "Add to cart".
 - `cart` (remote) — the only owner of cart state: persistence, cart page, checkout.
+- `reviews` (remote, **built with Vite**) — product reviews, rendered by the shell under
+  the catalog's product page. Rspack host, Vite remote, one React.
 
 The footer shows the build each one is running, so independent releases are visible.
 The micro-frontends never import each other. They talk through a **typed browser event
@@ -20,6 +22,7 @@ flowchart LR
     Shell["shell (host)"]
     Catalog["catalog (remote)"]
     Cart["cart (remote)"]
+    Reviews["reviews (remote, Vite)"]
     Bus(("window CustomEvents"))
   end
   Zephyr[("Zephyr Cloud<br/>immutable versions")]
@@ -27,6 +30,7 @@ flowchart LR
   Zephyr -- "serves each app's version" --> Shell
   Shell -- "import('catalog/…')" --> Catalog
   Shell -- "import('cart/…')" --> Cart
+  Shell -- "import('reviews/…')" --> Reviews
   Catalog -- "cart:add" --> Bus --> Cart
   Cart -- "cart:updated" --> Bus
   Bus -- "cart:updated / cart:unavailable" --> Shell
@@ -34,16 +38,16 @@ flowchart LR
 
 ## Stack
 
-| Concern       | Choice                                                                           |
-| ------------- | -------------------------------------------------------------------------------- |
-| Monorepo      | Nx 24 + pnpm workspaces (`nx affected` for lean CI and deploys)                  |
-| Bundler       | Rspack 2 + `@module-federation/enhanced`                                         |
-| Hosting       | Zephyr Cloud via `zephyr-rspack-plugin` (`withZephyr()`)                         |
-| UI            | React 19, React Router 7, Tailwind CSS v4, a small shared design system          |
-| Language      | TypeScript, strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`)          |
-| Tests         | Vitest + Testing Library (unit/component), Playwright (end to end)               |
-| Quality gates | ESLint (Nx module boundaries, jsx-a11y, react-hooks), Prettier, `tsc`            |
-| CI/CD         | GitHub Actions: checks on pull requests, Zephyr deploy on main after checks pass |
+| Concern       | Choice                                                                         |
+| ------------- | ------------------------------------------------------------------------------ |
+| Monorepo      | Nx 24 + pnpm workspaces (`nx affected` for lean CI and deploys)                |
+| Bundler       | Rspack 2 + `@module-federation/enhanced`; Vite 8 + `@module-federation/vite`   |
+| Hosting       | Zephyr Cloud via `zephyr-rspack-plugin` (`withZephyr()`)                       |
+| UI            | React 19, React Router 7, Tailwind CSS v4, a small shared design system        |
+| Language      | TypeScript, strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`)        |
+| Tests         | Vitest + Testing Library (unit/component), Playwright (end to end)             |
+| Quality gates | ESLint (Nx module boundaries, jsx-a11y, react-hooks), Prettier, `tsc`          |
+| CI/CD         | GitHub Actions: PR previews on Zephyr, tested release candidate on every merge |
 
 ## Quick start
 
@@ -61,8 +65,8 @@ pnpm install
 pnpm nx serve shell
 ```
 
-Open <http://localhost:8100>. Serving the shell also starts `catalog` (8101) and `cart`
-(8102). Development never talks to Zephyr.
+Open <http://localhost:8100>. Serving the shell also starts `catalog` (8101), `cart`
+(8102) and `reviews` (8103, Vite). Development never talks to Zephyr.
 
 ## Commands
 
@@ -81,9 +85,14 @@ Open <http://localhost:8100>. Serving the shell also starts `catalog` (8101) and
 Every production build is uploaded by the Zephyr plugin and becomes an **immutable
 version with its own URL**. The shell resolves its remotes through
 `zephyr:dependencies` in [`apps/shell/package.json`](apps/shell/package.json), never
-through URLs in code. A merge to `main` deploys only the affected apps; a change to
-`cart` uploads a new `cart` version without rebuilding the shell, and a Zephyr
-environment decides which version is live (promotion and rollback without a rebuild).
+through URLs in code, via a `main` tag that only CI builds of `main` match.
+
+- **Pull requests** get a deployed preview: the PR's remotes plus a preview shell,
+  linked in a PR comment and tested with Playwright.
+- **Every merge to `main`** uploads the changed remotes and a **release candidate**
+  shell that pins them; the full Playwright suite then runs against it on Zephyr.
+- **Releasing** is a Zephyr environment change (`production`): promote a green
+  candidate, or roll back, without a rebuild.
 
 Step by step, including the first deploy and troubleshooting:
 [docs/deployment.md](docs/deployment.md).
@@ -110,12 +119,14 @@ apps/
   shell/          host: layout, routes, header, RemoteBoundary, cart availability
   catalog/        remote: CatalogPage, ProductPage
   cart/           remote: CartPage, CartRuntime (headless), state + storage
+  reviews/        remote built with Vite: ProductReviews
   shell-e2e/      Playwright tests
 libs/shared/
   contracts/      domain types + typed emit/subscribe event contract
   data/           static product catalog
   ui/             design tokens and components
-tools/rspack/     createAppConfig: the one Rspack + Module Federation + Zephyr config
+tools/rspack/     createAppConfig (Rspack + Module Federation + Zephyr), build info
+tools/scripts/    use-latest-remote: points a preview shell at a PR's remotes
 docs/             architecture, deployment guide, ADRs, demo script
 ```
 
@@ -128,3 +139,4 @@ docs/             architecture, deployment guide, ADRs, demo script
   - [0001 Nx monorepo with Rspack](docs/adr/0001-nx-monorepo-with-rspack.md)
   - [0002 Event-based communication between micro-frontends](docs/adr/0002-event-based-cross-mfe-communication.md)
   - [0003 Remote resolution through Zephyr](docs/adr/0003-zephyr-remote-resolution.md)
+  - [0004 Release candidates, previews and a Vite remote](docs/adr/0004-release-candidates-previews-vite-remote.md)

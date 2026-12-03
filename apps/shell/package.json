@@ -28,7 +28,8 @@
     "@coffee/rspack-config": "workspace:*"
   },
   "zephyr:dependencies": {
-    "catalog": "catalog@*",
-    "cart": "cart@*"
+    "catalog": "catalog@main",
+    "cart": "cart@main",
+    "reviews": "reviews@main"
   }
 }

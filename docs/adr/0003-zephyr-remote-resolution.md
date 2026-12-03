@@ -1,6 +1,6 @@
 # ADR 0003: Remote resolution through Zephyr
 
-- Status: accepted
+- Status: accepted, selectors amended by [ADR 0004](0004-release-candidates-previews-vite-remote.md)
 - Date: 2026-12-02
 
 ## Context
