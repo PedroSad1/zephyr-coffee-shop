@@ -1,0 +1,124 @@
+{
+  "cart:add": {
+    "type": "object",
+    "properties": {
+      "productId": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "priceCents": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "quantity": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": ["productId", "name", "priceCents", "quantity"],
+    "additionalProperties": {}
+  },
+  "cart:updated": {
+    "type": "object",
+    "properties": {
+      "itemCount": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "totalCents": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "lines": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "productId": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "priceCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "quantity": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["productId", "name", "priceCents", "quantity"],
+          "additionalProperties": {}
+        }
+      }
+    },
+    "required": ["itemCount", "totalCents"],
+    "additionalProperties": {}
+  },
+  "cart:sync-request": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": {}
+  },
+  "cart:unavailable": {
+    "type": "object",
+    "properties": {
+      "reason": {
+        "type": "string"
+      }
+    },
+    "required": ["reason"],
+    "additionalProperties": {}
+  },
+  "checkout:completed": {
+    "type": "object",
+    "properties": {
+      "orderId": {
+        "type": "string"
+      },
+      "totalCents": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": ["orderId", "totalCents"],
+    "additionalProperties": {}
+  },
+  "app:version": {
+    "type": "object",
+    "properties": {
+      "app": {
+        "type": "string"
+      },
+      "commit": {
+        "type": "string"
+      },
+      "builtAt": {
+        "type": "string"
+      },
+      "zephyrBuild": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": ["app", "commit", "builtAt"],
+    "additionalProperties": {}
+  },
+  "app:version-request": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": {}
+  }
+}

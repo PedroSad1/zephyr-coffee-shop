@@ -12,3 +12,4 @@ apps/shell-e2e/test-results
 /pnpm-lock.yaml
 /.agents
 /docs/superpowers
+libs/shared/contracts/contract-baseline.json
