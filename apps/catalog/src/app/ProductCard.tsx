@@ -16,7 +16,9 @@ export function ProductCard({ product, canAdd }: ProductCardProps) {
       <img
         src={product.imageUrl}
         alt=""
-        className="aspect-4/3 w-full object-cover"
+        loading="lazy"
+        decoding="async"
+        className="aspect-4/3 w-full bg-stone-100 object-cover"
       />
       <div className="flex flex-1 flex-col gap-2 p-5">
         <h2 id={titleId} className="text-lg font-semibold">

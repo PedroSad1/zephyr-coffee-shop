@@ -95,6 +95,11 @@ export function createAppConfig({
             ],
           },
           {
+            // Product photos are emitted as files and uploaded with the app to Zephyr.
+            test: /\.(png|jpe?g|webp|avif|svg)$/,
+            type: 'asset/resource',
+          },
+          {
             test: /\.(j|t)sx?$/,
             exclude: [/node_modules/],
             use: {

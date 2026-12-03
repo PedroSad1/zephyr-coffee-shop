@@ -30,7 +30,7 @@ export default function ProductPage() {
       <img
         src={product.imageUrl}
         alt=""
-        className="w-full rounded-xl border border-stone-200"
+        className="aspect-square w-full rounded-xl border border-stone-200 bg-stone-100 object-cover"
       />
       <div className="flex flex-col gap-4">
         <Link to="/" className="text-sm text-stone-600 hover:underline">
