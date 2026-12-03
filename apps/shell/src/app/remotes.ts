@@ -1,6 +1,4 @@
-import type { ComponentType } from 'react';
-
-type RemoteLoader = () => Promise<{ default: ComponentType }>;
+import type { RemoteLoader } from './Remote';
 
 /** Every federated module the shell renders, as lazy loaders (injectable for tests). */
 export interface RemoteModules {
@@ -9,4 +7,5 @@ export interface RemoteModules {
   CartPage: RemoteLoader;
   CartRuntime: RemoteLoader;
   ProductReviews: RemoteLoader;
+  CheckoutPage: RemoteLoader;
 }

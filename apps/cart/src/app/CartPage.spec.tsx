@@ -84,16 +84,16 @@ describe('CartPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('places the order, clears the cart and confirms with the total', async () => {
+  it('sends the customer to the checkout micro-frontend', () => {
     saveCart(localStorage, { lines: [huila, kenya] });
-    const store = renderPage();
+    renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: /place order/i }));
-
-    expect(store.getState().lines).toEqual([]);
+    expect(screen.getByRole('link', { name: /checkout/i })).toHaveAttribute(
+      'href',
+      '/checkout',
+    );
     expect(
-      screen.getByRole('heading', { name: /thank you/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('$54.50');
+      screen.queryByRole('button', { name: /place order/i }),
+    ).not.toBeInTheDocument();
   });
 });

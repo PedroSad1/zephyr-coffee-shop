@@ -1,5 +1,7 @@
 import { announceVersion, emit } from '@coffee/contracts';
 import { act, render, screen } from '@testing-library/react';
+import { clearFallbacks } from './fallback-status';
+import { announceFallback } from './remote-fallback';
 import { VersionFooter } from './VersionFooter';
 
 describe('VersionFooter', () => {
@@ -49,5 +51,25 @@ describe('VersionFooter', () => {
       .filter((li) => li.textContent?.startsWith('cart'));
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('bbbbbbb');
+  });
+
+  it('marks a remote that is running its fallback version', () => {
+    render(<VersionFooter />);
+    act(() => {
+      emit('app:version', {
+        app: 'cart',
+        commit: 'aaaaaaa',
+        builtAt: '',
+        zephyrBuild: 12,
+      });
+      announceFallback('cart');
+    });
+
+    const cart = screen
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('cart'));
+    expect(cart).toHaveTextContent('cart #12 · aaaaaaa · fallback');
+    act(() => clearFallbacks());
+    expect(cart).not.toHaveTextContent('fallback');
   });
 });

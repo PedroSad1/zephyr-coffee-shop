@@ -1,5 +1,6 @@
 /// <reference types='vitest' />
 import { appBuildDefine } from '@coffee/rspack-config/build-info';
+import { SHARED_SINGLETONS } from '@coffee/rspack-config/shared';
 import { federation } from '@module-federation/vite';
 import tailwind from '@tailwindcss/postcss';
 import react from '@vitejs/plugin-react';
@@ -18,11 +19,7 @@ const mfConfig = {
   filename: 'remoteEntry.js',
   manifest: true,
   exposes: { './ProductReviews': './src/app/ProductReviews.tsx' },
-  shared: {
-    react: { singleton: true, requiredVersion: '^19.0.0' },
-    'react-dom': { singleton: true, requiredVersion: '^19.0.0' },
-    'react-router-dom': { singleton: true, requiredVersion: '^7.0.0' },
-  },
+  shared: SHARED_SINGLETONS,
   dts: false,
 };
 

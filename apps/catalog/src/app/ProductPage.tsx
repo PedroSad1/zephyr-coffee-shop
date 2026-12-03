@@ -10,7 +10,7 @@ import { useAnnounceVersion } from './useAnnounceVersion';
 export default function ProductPage() {
   const { id = '' } = useParams();
   const product = findProduct(id);
-  const { status } = useCartAvailability();
+  const status = useCartAvailability();
   useAnnounceVersion();
 
   if (!product) {

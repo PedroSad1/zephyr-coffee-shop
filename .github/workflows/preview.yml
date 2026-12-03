@@ -7,6 +7,18 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
 
+env:
+  # The shop production serves, and its manifest: which remote versions it loads. Read
+  # for the shell's fallbacks and for the cross-version contract test.
+  PRODUCTION_URL: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app
+  PRODUCTION_MANIFEST: https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json
+
+# An explicit bash runs steps with `-eo pipefail`, so `nx build | tee log` fails when
+# the build does (the implicit default shell runs without pipefail).
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
   pull-requests: write
@@ -47,7 +59,7 @@ jobs:
 
       - name: Deploy the remotes this PR changed
         if: github.event.action != 'closed'
-        run: pnpm nx affected -t build --exclude=shell --output-style=static
+        run: pnpm nx affected -t build --exclude=shell --output-style=static | tee remotes-build.log
 
       # The preview shell loads this PR's build of every remote it changed, and the
       # `main` build of the others. Only this job's checkout is edited.
@@ -63,6 +75,7 @@ jobs:
         id: shell
         if: github.event.action != 'closed'
         run: |
+          export REMOTE_FALLBACKS=$(node tools/scripts/remote-fallbacks.mjs "$PRODUCTION_MANIFEST")
           pnpm nx build shell --output-style=static | tee shell-build.log
           url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
           if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi
@@ -91,3 +104,48 @@ jobs:
           name: playwright-report-preview
           path: apps/shell-e2e/playwright-report
           retention-days: 7
+
+      # A remote is released on its own, so it must work with the shell production
+      # serves today, not only with this PR's shell. This runs the contract suite on
+      # the production shop, with every request for a remote this PR rebuilt answered
+      # by the PR's build (see apps/shell-e2e/src/remote-overrides.ts).
+      - name: "Contract test: production shell with this PR's remotes"
+        if: github.event.action != 'closed'
+        run: |
+          overrides=$(node tools/scripts/remote-overrides.mjs "$PRODUCTION_MANIFEST" remotes-build.log)
+          echo "Swapping remotes: $overrides"
+          if [ "$overrides" = "{}" ]; then
+            echo "This PR changed no remote production serves; nothing to check."
+            exit 0
+          fi
+          # The overrides are not an Nx input, so a cached run would be a different test.
+          E2E_REMOTE_OVERRIDES="$overrides" pnpm nx e2e shell-e2e --skip-nx-cache \
+            --output-style=static -- src/contract.spec.ts
+        env:
+          E2E_BASE_URL: ${{ env.PRODUCTION_URL }}
+
+      # Budgets live in lighthouserc.json: accessibility, best practices and SEO fail
+      # the job; performance only warns, since a shared runner's timings are noisy.
+      - name: Lighthouse against the preview
+        if: github.event.action != 'closed'
+        run: |
+          npx --yes @lhci/cli@0.16.1 collect \
+            --url="$PREVIEW_URL/" --url="$PREVIEW_URL/product/house-espresso"
+          npx --yes @lhci/cli@0.16.1 assert
+        env:
+          PREVIEW_URL: ${{ steps.shell.outputs.url }}
+
+      # Kept with the run, not posted to public temporary storage.
+      - name: Save the Lighthouse reports
+        if: always() && github.event.action != 'closed'
+        run: npx --yes @lhci/cli@0.16.1 upload || true
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event.action != 'closed'
+        with:
+          name: lighthouse-preview
+          path: .lighthouseci
+          # A dot-directory: upload-artifact skips those unless told otherwise.
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

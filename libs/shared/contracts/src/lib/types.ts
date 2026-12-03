@@ -26,6 +26,11 @@ export interface CartLine {
 export interface CartSummary {
   itemCount: number;
   totalCents: number;
+  /**
+   * The cart's lines, read by the checkout. Optional because it was added after the
+   * first release: a cart version built before it sends only the totals.
+   */
+  lines?: CartLine[];
 }
 
 /**
@@ -34,18 +39,24 @@ export interface CartSummary {
  */
 export interface CartEventMap {
   /** Catalog → cart: add a product. */
-  'cart:add': {
-    productId: string;
-    name: string;
-    priceCents: number;
-    quantity: number;
-  };
+  'cart:add': CartLine;
   /** Cart → anyone: the cart changed (also sent on start and on sync request). */
   'cart:updated': CartSummary;
   /** Anyone → cart: please re-send `cart:updated` (late subscribers). */
   'cart:sync-request': Record<string, never>;
   /** Shell → anyone: the cart remote failed to load. */
   'cart:unavailable': { reason: string };
+}
+
+/** A placed order. Totals are integer cents, like every price. */
+export interface CompletedOrder {
+  orderId: string;
+  totalCents: number;
+}
+
+export interface CheckoutEventMap {
+  /** Checkout → cart: an order was placed, so the cart can empty itself. */
+  'checkout:completed': CompletedOrder;
 }
 
 /** What a micro-frontend reports about the build that is running. */
@@ -68,11 +79,9 @@ export interface AppEventMap {
 }
 
 /** Every event micro-frontends exchange. */
-export type ShopEventMap = CartEventMap & AppEventMap;
+export type ShopEventMap = CartEventMap & CheckoutEventMap & AppEventMap;
 
 export type ShopEventName = keyof ShopEventMap;
-
-export type CartEventName = keyof CartEventMap;
 
 export const CART_QUANTITY_MIN = 1;
 export const CART_QUANTITY_MAX = 99;
