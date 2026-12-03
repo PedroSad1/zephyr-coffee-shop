@@ -33,8 +33,9 @@ describe('Header', () => {
     renderHeader();
     act(() => emit('cart:updated', { itemCount: 4, totalCents: 6000 }));
     expect(screen.getByTestId('cart-count')).toHaveTextContent('4');
-    expect(
-      screen.getByRole('link', { name: 'Cart, 4 items' }),
-    ).toBeInTheDocument();
+    // The visible text ("Cart 4") is part of the accessible name (WCAG 2.5.3), so
+    // speech-control users can say what they see.
+    const link = screen.getByRole('link', { name: 'Cart 4 items' });
+    expect(link).not.toHaveAttribute('aria-label');
   });
 });

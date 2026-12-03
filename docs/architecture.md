@@ -81,6 +81,10 @@ or catalog built before it ignores it; a checkout talking to a cart built before
 instead of showing an empty order. Neither side has to be released first. See
 [ADR 0005](adr/0005-checkout-remote-and-contract-evolution.md).
 
+Every pull request checks this against the real thing: its remotes run inside the shell
+production serves, in the
+[cross-version contract test](deployment.md#cross-version-contract-test).
+
 ### Why a sync request?
 
 Remotes load lazily, so there is no guaranteed mount order. A listener that mounts after
@@ -158,6 +162,28 @@ and build time (`DefinePlugin` in Rspack, `define` in Vite, both from
 build number parsed from the URL the app was served from (`…-8-cart-…` → `#8`). The
 shell footer lists them, e.g. `shell #18 · 84a2215  catalog #14 · 2aca7d9  cart #13 · 2aca7d9  reviews #16 · 84a2215`.
 After a remote is released on its own, only its entry changes.
+
+## Loading remotes before the click
+
+A route's remotes are fetched when the user shows intent: the pointer reaches an
+internal link or keyboard focus lands on it.
+[`preload.ts`](../apps/shell/src/app/preload.ts) maps the link's path to the remotes that
+route renders (`/product/:id` → `ProductPage` and `ProductReviews`) and calls their
+loaders once. The route's own lazy `import()` then resolves from the same module cache,
+so on a typical hover the remote's chunks have arrived by the time the click lands. A
+failed preload is ignored: the route loads again on navigation and reports the error in
+its own boundary. `preload.spec.ts` checks in a real browser that hovering **Cart**
+requests the cart's chunk before any click.
+
+## Accessibility
+
+`accessibility.spec.ts` runs axe (WCAG 2.1 A and AA) on the catalog, a product with
+reviews, the cart, checkout with validation errors and the page shown when a remote is
+down. It found two real issues, both fixed: the footer's grey text was below 4.5:1
+contrast, and the cart link's `aria-label` ("Cart, 4 items") did not contain its visible
+text, which breaks voice control (it now reads "Cart 4 items" from the visible text and a
+visually hidden "items"). Lighthouse checks the deployed preview again (see
+[deployment](deployment.md#pull-request-previews)).
 
 ## Mixing bundlers
 

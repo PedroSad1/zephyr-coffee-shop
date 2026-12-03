@@ -19,18 +19,18 @@ test.describe('shopping flow', () => {
     const sumatra = page.getByRole('article', { name: 'Sumatra Mandheling' });
     await sumatra.getByRole('button', { name: 'Add to cart' }).click();
     await expect(
-      page.getByRole('link', { name: 'Cart, 1 items' }),
+      page.getByRole('link', { name: 'Cart 1 items' }),
     ).toBeVisible();
 
     // Add from the detail page.
     await page.goto('/product/colombia-huila');
     await page.getByRole('button', { name: 'Add to cart' }).click();
     await expect(
-      page.getByRole('link', { name: 'Cart, 2 items' }),
+      page.getByRole('link', { name: 'Cart 2 items' }),
     ).toBeVisible();
 
     // Edit quantities in the cart micro-frontend.
-    await page.getByRole('link', { name: 'Cart, 2 items' }).click();
+    await page.getByRole('link', { name: 'Cart 2 items' }).click();
     await expect(
       page.getByRole('heading', { name: 'Your cart' }),
     ).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('shopping flow', () => {
     // 1 × $16.90 + 3 × $16.50 = $66.40
     await expect(page.getByTestId('cart-total')).toHaveText('$66.40');
     await expect(
-      page.getByRole('link', { name: 'Cart, 4 items' }),
+      page.getByRole('link', { name: 'Cart 4 items' }),
     ).toBeVisible();
 
     // Check out in the checkout micro-frontend; it reads the lines from the cart.
@@ -81,13 +81,13 @@ test.describe('shopping flow', () => {
     await page.goto('/product/kenya-nyeri-aa');
     await page.getByRole('button', { name: 'Add to cart' }).click();
     await expect(
-      page.getByRole('link', { name: 'Cart, 1 items' }),
+      page.getByRole('link', { name: 'Cart 1 items' }),
     ).toBeVisible();
 
     await page.reload();
 
     await expect(
-      page.getByRole('link', { name: 'Cart, 1 items' }),
+      page.getByRole('link', { name: 'Cart 1 items' }),
     ).toBeVisible();
   });
 
