@@ -91,15 +91,16 @@ What adding `checkout` took, in order:
 
 ## Continuous deployment
 
-Two workflows:
+Three workflows:
 
-| Workflow                                          | Job              | When                          | What                                                                                                   |
-| ------------------------------------------------- | ---------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [`ci.yml`](../.github/workflows/ci.yml)           | `checks`         | pull request, push to main    | Prettier; `nx affected -t lint typecheck test build` with `ZE_DISABLED=true` (no upload)               |
-|                                                   | `e2e`            | pull request, push to main    | Playwright suite against the dev servers                                                               |
-|                                                   | `deploy`         | push to main, after both pass | Affected remotes, then **always** a new shell: the release candidate                                   |
-|                                                   | `verify-release` | after `deploy`                | Playwright suite against the deployed candidate; its URL and promotion steps go to the run summary     |
-| [`preview.yml`](../.github/workflows/preview.yml) | `preview`        | pull request (same repo)      | Deploys the PR's remotes and a preview shell, comments the links on the PR, runs Playwright against it |
+| Workflow                                                            | Job                       | When                          | What                                                                                                           |
+| ------------------------------------------------------------------- | ------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](../.github/workflows/ci.yml)                             | `checks`                  | pull request, push to main    | Prettier; `nx affected -t lint typecheck test build` with `ZE_DISABLED=true` (no upload)                       |
+|                                                                     | `e2e`                     | pull request, push to main    | Playwright suite against the dev servers                                                                       |
+|                                                                     | `deploy`                  | push to main, after both pass | Affected remotes, then **always** a new shell: the release candidate                                           |
+|                                                                     | `verify-release`          | after `deploy`                | Playwright suite against the deployed candidate; its URL and promotion steps go to the run summary             |
+| [`preview.yml`](../.github/workflows/preview.yml)                   | `preview`                 | pull request (same repo)      | Deploys the PR's remotes and a preview shell, comments the links on the PR, runs Playwright against it         |
+| [`verify-promotion.yml`](../.github/workflows/verify-promotion.yml) | `serves-candidate`, `e2e` | manual, after a promotion     | Waits until the environment URL serves the candidate (shell and every remote), then runs Playwright against it |
 
 A red check or e2e run on `main` therefore never uploads a version. Remotes are deployed
 before the shell because the shell resolves `<remote>@main` while it builds; the Nx graph
@@ -235,6 +236,21 @@ After `verify-release` is green: shell → **DevOps** → **Environments** → `
 Then **Dependencies** → pick, for each remote, the version listed in the candidate's
 `zephyr-manifest.json` → **Save Changes** → **Accept Changes** (see the note below on
 why both steps are needed).
+
+Then check the result from CI (the candidate run's summary has this line ready):
+
+```bash
+gh workflow run verify-promotion.yml -f candidate=<release candidate shell URL>
+```
+
+`serves-candidate` compares the candidate with the environment URL, bypassing caches:
+the shell build (`version.json`) and each remote's `remote_entry_url`. It retries for
+up to ten minutes and then fails with every difference, for example
+`cart: the environment loads build 13, the candidate pins build 75` (a promotion that
+skipped **Dependencies**). The Playwright suite then runs against the environment URL.
+Promotion itself cannot run from CI yet: Zephyr has no public environment API, and an
+environment that follows a tag recorded the new version but kept serving the old one
+(ADR 0007).
 
 To release a new remote version, open the environment → **Dependencies** tab
 ("Resolved Remote Dependencies"), expand `cart`, pick the new version in **Search

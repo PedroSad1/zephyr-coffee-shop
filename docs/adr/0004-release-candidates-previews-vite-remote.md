@@ -52,4 +52,5 @@ The test also asks to show that Zephyr and Module Federation are bundler-agnosti
   (see the deployment guide), so it would not reliably serve the remotes under test.
   Testing the immutable candidate URL avoids that.
 - **Promotion from CI**: no documented API was found for setting an environment's
-  version from a workflow; promotion stays in the dashboard.
+  version from a workflow; promotion stays in the dashboard. ADR 0007 records the
+  tag-driven attempt and the CI check that verifies a promotion instead.
