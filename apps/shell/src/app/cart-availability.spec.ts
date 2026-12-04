@@ -66,4 +66,18 @@ describe('useReportCartUnavailable', () => {
     expect(seen).not.toHaveBeenCalled();
     stop();
   });
+
+  it('reports a failure that was thrown as something other than an Error', () => {
+    // A remote's loader can reject with anything (a string, an event); the reason
+    // must still be a string for the event schema.
+    const seen = vi.fn();
+    const stop = subscribe('cart:unavailable', seen);
+    const { result, unmount } = renderHook(() => useReportCartUnavailable());
+
+    act(() => result.current('ScriptExternalLoadError' as unknown as Error));
+
+    expect(seen).toHaveBeenCalledWith({ reason: 'ScriptExternalLoadError' });
+    unmount();
+    stop();
+  });
 });

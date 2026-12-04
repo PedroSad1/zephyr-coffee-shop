@@ -1,22 +1,25 @@
 /** The subset of JSON Schema that zod emits for the event schemas. */
 export interface JsonSchema {
-  type?: string;
+  type?: string | string[];
   properties?: Record<string, JsonSchema>;
   required?: string[];
   items?: JsonSchema;
-  minimum?: number;
-  maximum?: number;
-  exclusiveMinimum?: number;
-  exclusiveMaximum?: number;
   [keyword: string]: unknown;
 }
 
-const LIMITS = [
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-] as const;
+/** Keywords compared by walking into them rather than as a whole. */
+const WALKED = new Set(['type', 'properties', 'required', 'items']);
+/** Keywords that document a schema without changing what it accepts. */
+const ANNOTATIONS = new Set([
+  '$schema',
+  '$id',
+  '$comment',
+  'title',
+  'description',
+  'examples',
+  'default',
+  'deprecated',
+]);
 
 /**
  * Differences between two versions of the contract that would break a micro-frontend
@@ -26,9 +29,12 @@ const LIMITS = [
  * - a new required field breaks older producers, which do not send it;
  * - a required field that becomes optional (or disappears) breaks older consumers,
  *   which rely on it;
- * - a changed type or numeric limit breaks one side or the other.
+ * - a removed optional field breaks newer consumers of what older producers send;
+ * - any other change to what a value accepts (type, limits, enum, pattern, unknown
+ *   fields, …) breaks one side or the other.
  *
- * New events and new optional fields are additions, and allowed.
+ * New events and new optional fields are additions, and allowed; so are changes to
+ * descriptions and other annotations.
  */
 export function breakingChanges(
   baseline: Record<string, JsonSchema>,
@@ -43,21 +49,43 @@ export function breakingChanges(
   return problems;
 }
 
+function typeName(type: JsonSchema['type']): string {
+  return Array.isArray(type) ? [...type].sort().join('|') : String(type);
+}
+
+/** JSON with object keys sorted, so equal schemas compare equal. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : inner,
+  );
+}
+
 function compare(
   path: string,
   before: JsonSchema,
   after: JsonSchema,
   problems: string[],
 ): void {
-  if (before.type !== after.type) {
-    problems.push(`${path}: type changed from ${before.type} to ${after.type}`);
+  if (typeName(before.type) !== typeName(after.type)) {
+    problems.push(
+      `${path}: type changed from ${typeName(before.type)} to ${typeName(after.type)}`,
+    );
     return;
   }
-  for (const limit of LIMITS) {
-    if (before[limit] !== after[limit]) {
-      problems.push(
-        `${path}: ${limit} changed from ${before[limit]} to ${after[limit]}`,
-      );
+
+  for (const keyword of new Set([
+    ...Object.keys(before),
+    ...Object.keys(after),
+  ])) {
+    if (WALKED.has(keyword) || ANNOTATIONS.has(keyword)) continue;
+    const was = canonical(before[keyword]);
+    const now = canonical(after[keyword]);
+    if (was !== now) {
+      problems.push(`${path}: ${keyword} changed from ${was} to ${now}`);
     }
   }
 
@@ -77,6 +105,9 @@ function compare(
   for (const [field, schema] of Object.entries(before.properties ?? {})) {
     const now = after.properties?.[field];
     if (now !== undefined) compare(`${path}.${field}`, schema, now, problems);
+    else if (!requiredBefore.has(field)) {
+      problems.push(`${path}.${field}: field removed`);
+    }
   }
   if (before.items && after.items) {
     compare(`${path}[]`, before.items, after.items, problems);

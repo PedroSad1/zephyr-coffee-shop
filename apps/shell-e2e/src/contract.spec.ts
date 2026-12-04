@@ -20,10 +20,33 @@ test.describe('the production shell with this PR’s remotes', () => {
   }) => {
     // Between them these pages mount every remote: a product page the catalog, the
     // cart runtime and reviews; the cart and checkout pages their own remotes.
-    for (const path of ['/product/kenya-nyeri-aa', '/cart', '/checkout']) {
-      await page.goto(path);
-      await expect(page.getByRole('main')).not.toBeEmpty();
-    }
+    // A remote that fails renders the shell's "is unavailable" alert, which would
+    // also leave main non-empty, so wait for what each remote itself renders.
+    const main = page.getByRole('main');
+    const remoteFailed = main
+      .getByRole('alert')
+      .filter({ hasText: /is unavailable right now/i });
+
+    await page.goto('/product/kenya-nyeri-aa');
+    await expect(
+      main.getByRole('button', { name: 'Add to cart' }),
+    ).toBeEnabled();
+    await expect(
+      main.getByRole('heading', { name: 'Customer reviews' }),
+    ).toBeVisible();
+    await expect(remoteFailed).toHaveCount(0);
+
+    await page.goto('/cart');
+    await expect(
+      main.getByRole('heading', { name: /^Your cart( is empty)?$/ }),
+    ).toBeVisible();
+    await expect(remoteFailed).toHaveCount(0);
+
+    await page.goto('/checkout');
+    await expect(
+      main.getByRole('heading', { name: /^(Checkout|Nothing to check out)$/ }),
+    ).toBeVisible();
+    await expect(remoteFailed).toHaveCount(0);
 
     // The footer's build numbers come from the URL the browser asked for, which is
     // production's, so the proof is which builds actually answered.

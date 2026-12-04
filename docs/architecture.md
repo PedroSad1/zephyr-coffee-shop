@@ -189,25 +189,32 @@ After a remote is released on its own, only its entry changes.
 
 ### Tabs opened before a release
 
-A shell already running in a tab keeps its routes in memory, while remotes it loads
-later resolve to the versions production serves now. After a release the two can
-disagree: a new cart links to `/checkout`, a route the old shell does not have. The
-browser can also cause this on its own: the host serves `main.js` with
-`stale-while-revalidate`, so a plain reload may run the previous shell once.
+A tab keeps what it loaded at startup. Its shell keeps its routes in memory, and the
+Zephyr runtime caches the environment's `zephyr-manifest.json` per page, so remotes
+loaded later in the same tab still resolve to the versions current when it opened.
+Mixed versions come from the shell instead: the host serves `main.js` with
+`stale-while-revalidate`, so a load right after a release may run the previous shell
+with the new manifest, and a new cart can then link to `/checkout`, a route that shell
+does not have.
 
-[`update-status.ts`](../apps/shell/src/app/update-status.ts) detects it:
+[`update-status.ts`](../apps/shell/src/app/update-status.ts) detects both:
 
-- Every build emits `version.json` with the `{ app, commit, builtAt }` it is compiled
-  with (`tools/rspack/create-app-config.ts`). The shell compares the deployed one with
-  its own, so a stale shell is caught on the first check.
-- Remote versions are compared through the environment's `zephyr-manifest.json`, taking
-  the first one seen as the one the tab runs.
-- It checks on load, when the tab becomes visible again, and every 5 minutes while
-  visible. Locally nothing is deployed and the check stays off.
+- **A newer shell.** Every build emits `version.json` with the `{ app, commit, builtAt }`
+  it is compiled with (`tools/rspack/create-app-config.ts`). The shell compares the
+  deployed one with its own, so a stale shell is caught on the first check.
+- **Newer remotes.** The environment's `zephyr-manifest.json` is compared with the
+  first one read, which is the one the tab runs.
+- It checks once on load, whether or not the tab is visible, then when the tab becomes
+  visible again and every 5 minutes while visible. Both files are fetched with a
+  cache-busting query and `no-store`; a server error or timeout is retried on the next
+  check. Locally nothing is deployed and the check stays off.
 
-When production has moved on, a banner offers **Reload**, and "Page not found" explains
-that the page is probably part of a newer version instead of being a dead end (it checks
-immediately when shown).
+Either way a banner offers **Reload**, which refetches `main.js` and `main.css` past the
+browser cache before reloading. "Page not found" checks immediately when shown and, only
+when the shell is out of date (routes live in the shell), explains that the page is
+probably part of a newer version, offering **Reload** next to **Back to the shop**.
+
+## Loading remotes before the click
 
 A route's remotes are fetched when the user shows intent: the pointer reaches an
 internal link or keyboard focus lands on it.

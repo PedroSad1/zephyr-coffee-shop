@@ -44,8 +44,9 @@ The release-candidate run summary prints the command that starts it.
 - A half-done promotion, or one the edge has not served yet, shows up as a red run
   that names each wrong remote and build, instead of as a bug report.
 - Promotion is still a human action, and the check runs only when someone starts it.
-- Candidates built before `version.json` existed are compared by remotes only. Their
-  `main.js` cannot stand in: it is the same small bootstrap in every build.
+- Candidates built before `version.json` existed are compared by remotes only. Comparing
+  their `main.js` bytes instead was not worth it: such candidates stop mattering after
+  the next release.
 
 ## Alternatives considered
 

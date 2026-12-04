@@ -17,11 +17,16 @@ export function reportCartUnavailable(reason: string): () => void {
  * Returns the `onError` handler for the cart runtime remote. Once it fails, the shell
  * answers for the cart until it unmounts.
  */
-export function useReportCartUnavailable(): (error: Error) => void {
+export function useReportCartUnavailable(): (error: unknown) => void {
   const [reason, setReason] = useState<string | null>(null);
   useEffect(
     () => (reason === null ? undefined : reportCartUnavailable(reason)),
     [reason],
   );
-  return useCallback((error: Error) => setReason(error.message), []);
+  // A loader can reject with anything; the event's reason must be a string.
+  return useCallback(
+    (error: unknown) =>
+      setReason(error instanceof Error ? error.message : String(error)),
+    [],
+  );
 }

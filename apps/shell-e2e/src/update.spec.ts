@@ -8,6 +8,10 @@ import { expect, test, type Page } from '@playwright/test';
  */
 test.skip(!!process.env['E2E_BASE_URL'], 'Needs the local dev servers.');
 
+// The shell asks with a cache-busting query (`?t=…`), so match the path, not the URL.
+const MANIFEST = /\/zephyr-manifest\.json(\?|$)/;
+const VERSION = /\/version\.json(\?|$)/;
+
 const manifest = (cartBuild: number) => ({
   version: '1.0.0',
   timestamp: '2026-12-03T16:54:21Z',
@@ -19,14 +23,14 @@ const manifest = (cartBuild: number) => ({
 });
 
 async function serveManifest(page: Page, cartBuild: number) {
-  await page.unroute('**/zephyr-manifest.json');
-  await page.route('**/zephyr-manifest.json', (route) =>
+  await page.unroute(MANIFEST);
+  await page.route(MANIFEST, (route) =>
     route.fulfill({ json: manifest(cartBuild) }),
   );
 }
 
 async function serveNewerShell(page: Page) {
-  await page.route('**/version.json', (route) =>
+  await page.route(VERSION, (route) =>
     route.fulfill({
       json: {
         app: 'shell',
@@ -53,7 +57,7 @@ test('a remote promoted while the tab is open shows the banner when it is back i
   page,
 }) => {
   await serveManifest(page, 75);
-  const firstCheck = page.waitForResponse('**/zephyr-manifest.json');
+  const firstCheck = page.waitForResponse(MANIFEST);
   await page.goto('/');
   await firstCheck;
   await expect(page.getByRole('article').first()).toBeVisible();

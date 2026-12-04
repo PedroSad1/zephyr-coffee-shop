@@ -3,7 +3,7 @@ name: Verify promotion
 # Run after promoting a release candidate in the Zephyr dashboard. Promotion itself
 # stays in the dashboard (Zephyr has no public API for environments, and an
 # environment that follows a tag can record a new version while its URL still serves
-# the old one: docs/adr/0004-release-candidates-previews-vite-remote.md). This
+# the old one: docs/adr/0007-promotion-verified-from-ci.md). This
 # workflow proves the result instead: the environment URL serves the candidate, and
 # the Playwright suite passes against it.
 #
@@ -23,8 +23,8 @@ on:
       wait-seconds:
         description: How long to wait for the environment URL to serve the candidate
         required: true
-        type: string
-        default: '600'
+        type: number
+        default: 600
 
 defaults:
   run:
@@ -41,6 +41,8 @@ jobs:
   serves-candidate:
     name: Environment serves the candidate
     runs-on: ubuntu-latest
+    # wait-seconds is capped by the script's own deadline; this is the backstop.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -62,6 +64,7 @@ jobs:
     name: End-to-end on the environment
     needs: serves-candidate
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
