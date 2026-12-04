@@ -59,14 +59,20 @@ internal helper cannot become part of a cross-deployment contract by accident.
 
 What each remote exposes, and the props the shell renders it with, is declared once in
 [`RemoteModuleMap`](../libs/shared/contracts/src/lib/remotes.ts). Both sides are checked
-against it at typecheck:
+against it:
 
 - the shell types its federated imports from it
   ([`remotes.d.ts`](../apps/shell/src/remotes.d.ts)), so importing a module no remote
   exposes fails;
 - each remote declares its `exposes` in `src/exposes.ts` with `ExposedPaths`, so a
-  missing or extra module fails, and checks its components with `Implements`, so a
-  component that starts to require a prop the shell does not pass fails.
+  missing or extra module fails its typecheck;
+- each remote's `src/exposes.spec.ts` types its components with
+  `satisfies RemoteModuleMap[...]`, so one that starts to require a prop the shell does
+  not pass fails the typecheck, and loads every file `exposes` points to, so a path
+  pointing at the wrong file fails the tests;
+- [`remotes.type-test.ts`](../libs/shared/contracts/src/lib/remotes.type-test.ts) pins
+  each of those mistakes with `@ts-expect-error`, so a change that makes the contract
+  stop catching one fails the typecheck.
 
 Module Federation's generated types (`dts`) are off: they need every remote built and
 served before the shell can typecheck, and describe only the build at hand, not what

@@ -1,21 +1,12 @@
-import type { ExposedPaths, Implements } from '@coffee/contracts';
-import type CatalogPage from './app/CatalogPage';
-import type ProductPage from './app/ProductPage';
+import type { ExposedPaths } from '@coffee/contracts';
 
 /**
  * The modules this remote exposes, checked against the shell's contract
- * (`RemoteModuleMap` in @coffee/contracts): a missing or extra entry, or a component
- * that needs props the shell does not pass, fails this app's typecheck.
+ * (`RemoteModuleMap` in @coffee/contracts): a missing or extra entry fails this app's
+ * typecheck. exposes.spec.ts loads each file and checks that it serves the component
+ * the contract describes.
  */
 export const exposes = {
   './CatalogPage': './src/app/CatalogPage.tsx',
   './ProductPage': './src/app/ProductPage.tsx',
 } as const satisfies ExposedPaths<'catalog'>;
-
-export type ExposedModules = Implements<
-  'catalog',
-  {
-    CatalogPage: typeof CatalogPage;
-    ProductPage: typeof ProductPage;
-  }
->;

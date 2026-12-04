@@ -17,7 +17,6 @@ export type {
 } from './lib/types';
 export type {
   ExposedPaths,
-  Implements,
   RemoteModuleMap,
   RemoteName,
 } from './lib/remotes';
