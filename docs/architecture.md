@@ -59,14 +59,20 @@ internal helper cannot become part of a cross-deployment contract by accident.
 
 What each remote exposes, and the props the shell renders it with, is declared once in
 [`RemoteModuleMap`](../libs/shared/contracts/src/lib/remotes.ts). Both sides are checked
-against it at typecheck:
+against it:
 
 - the shell types its federated imports from it
   ([`remotes.d.ts`](../apps/shell/src/remotes.d.ts)), so importing a module no remote
   exposes fails;
 - each remote declares its `exposes` in `src/exposes.ts` with `ExposedPaths`, so a
-  missing or extra module fails, and checks its components with `Implements`, so a
-  component that starts to require a prop the shell does not pass fails.
+  missing or extra module fails its typecheck;
+- each remote's `src/exposes.spec.ts` types its components with
+  `satisfies RemoteModuleMap[...]`, so one that starts to require a prop the shell does
+  not pass fails the typecheck, and loads every file `exposes` points to, so a path
+  pointing at the wrong file fails the tests;
+- [`remotes.type-test.ts`](../libs/shared/contracts/src/lib/remotes.type-test.ts) pins
+  each of those mistakes with `@ts-expect-error`, so a change that makes the contract
+  stop catching one fails the typecheck.
 
 Module Federation's generated types (`dts`) are off: they need every remote built and
 served before the shell can typecheck, and describe only the build at hand, not what
@@ -144,6 +150,22 @@ sequenceDiagram
   R->>H: cart:updated {itemCount: 3}
 ```
 
+### Before the cart answers, and in other tabs
+
+- **No `cart:add` before the cart is listening.** Events on `window` are not queued:
+  one sent before `CartRuntime` subscribes reaches nobody. So the catalog keeps "Add
+  to cart" disabled until the cart has answered its `cart:sync-request` with
+  `cart:updated` (`useCartAvailability`), and shows a notice if the shell reports
+  `cart:unavailable` instead. The only producer of `cart:add` waits for the
+  consumer, so the bus needs no buffer.
+- **Several tabs.** The cart is saved in `localStorage`, which every tab shares. The
+  cart store listens for `storage` events, which the browser fires in the other tabs
+  when one saves. It reloads the cart and `CartRuntime` announces it with
+  `cart:updated`, so the header, catalog and checkout of every open tab follow
+  ([`tabs.spec.ts`](../apps/shell-e2e/src/tabs.spec.ts)). The store also re-reads
+  storage when it starts listening, because the cart can change between creating it
+  and its first subscriber.
+
 ## Failure isolation
 
 Two layers. First the shell tries **another version** of the failing remote; only if
@@ -163,15 +185,17 @@ same module from it.
   `REMOTE_FALLBACKS`. A release candidate therefore falls back to the versions that
   were live, and verified, when it was built: the last known good.
 - **Visible:** the footer marks the remote, e.g. `cart #13 · 2aca7d9 · fallback`.
-- **Not for the Vite remote:** its entry is an ES module, and the plugin loads
-  fallbacks as scripts. `reviews` goes straight to its error boundary.
+- **The Vite remote too:** the manifest marks its entry as an ES module
+  (`library_type: module`), so its fallback is registered with `type: 'module'` and
+  the runtime loads it with `import()` instead of a script tag.
 - **Runs before React exists:** runtime plugins execute before the shared scope is
   initialised, so the plugin announces fallbacks with a DOM event instead of importing
   React; [`fallback-status.ts`](../apps/shell/src/app/fallback-status.ts) turns it into
   state for the footer.
-- Locally each Rspack remote falls back from its `mf-manifest.json` to its
+- Locally each remote falls back from its `mf-manifest.json` to its
   `remoteEntry.js`, so [`fallback.spec.ts`](../apps/shell-e2e/src/fallback.spec.ts)
-  exercises the path by breaking only the manifest.
+  exercises the path, for the cart and for the Vite remote, by breaking only the
+  manifest.
 
 ### Error boundaries
 

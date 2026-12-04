@@ -13,8 +13,19 @@ export function announceFallback(remote: string): void {
   );
 }
 
-/** Remote name → the `remoteEntry.js` URL of the version to use if that remote fails. */
-export type RemoteFallbacks = Readonly<Record<string, string>>;
+/** The version of a remote to load when the pinned one fails. */
+export interface RemoteFallback {
+  /** That version's `remoteEntry.js`. */
+  entry: string;
+  /**
+   * `module` when the entry is an ES module (a remote built with Vite), which the
+   * runtime loads with `import()`; script entries (Rspack) leave it out.
+   */
+  type?: 'module';
+}
+
+/** Remote name → the version to use if that remote fails. */
+export type RemoteFallbacks = Readonly<Record<string, RemoteFallback>>;
 
 const SUFFIX = '__fallback';
 
@@ -25,7 +36,9 @@ const SUFFIX = '__fallback';
  * the failure if the fallback fails too.
  *
  * The fallback is registered as a second remote (`cart__fallback`) that reads the
- * same container global (`cart`), so the failed remote's state is never reused.
+ * same container global (`cart`), so the failed remote's state is never reused. An
+ * ES-module remote (built with Vite) keeps `type: 'module'`, so its fallback is
+ * loaded with `import()` too.
  */
 export function createRemoteFallbackPlugin(
   fallbacks: RemoteFallbacks,
@@ -40,15 +53,24 @@ export function createRemoteFallbackPlugin(
       // afterwards, where a whole module can be returned in its place.
       if (lifecycle !== 'onLoad' || !remote) return undefined;
       const name = remote.name;
-      const entry = fallbacks[name];
-      if (!entry || name.endsWith(SUFFIX) || entry === remote.entry) {
+      const fallback = fallbacks[name];
+      if (
+        !fallback ||
+        name.endsWith(SUFFIX) ||
+        fallback.entry === remote.entry
+      ) {
         return undefined;
       }
 
       const fallbackName = `${name}${SUFFIX}`;
       if (!registered.has(name)) {
         origin.registerRemotes([
-          { name: fallbackName, entry, entryGlobalName: name },
+          {
+            name: fallbackName,
+            entry: fallback.entry,
+            entryGlobalName: name,
+            ...(fallback.type && { type: fallback.type }),
+          },
         ]);
         registered.add(name);
       }
@@ -58,7 +80,7 @@ export function createRemoteFallbackPlugin(
         fallbackName + id.slice(name.length),
         from === 'build' ? { loadFactory: false, from } : undefined,
       );
-      onFallback(name, entry);
+      onFallback(name, fallback.entry);
       return module;
     },
   };

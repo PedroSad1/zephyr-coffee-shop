@@ -5,7 +5,7 @@ import { rspack } from '@rspack/core';
 import { ReactRefreshRspackPlugin } from '@rspack/plugin-react-refresh';
 import * as path from 'node:path';
 import { withZephyr } from 'zephyr-rspack-plugin';
-import { deploysToZephyr } from './deploy';
+import { deploysToZephyr, recordDeployment } from './deploy';
 import { appBuildDefine } from './build-info';
 import { SHARED_SINGLETONS } from './shared';
 
@@ -174,6 +174,8 @@ export function createAppConfig({
     // A deploying build is uploaded to Zephyr Cloud, which versions the app and
     // rewrites remote references to the deployed versions. Opt-in (ZE_DEPLOY=true, set
     // by CI's deploy jobs); dev servers never upload.
-    return !isDev && deploysToZephyr() ? withZephyr()(options) : options;
+    return !isDev && deploysToZephyr()
+      ? withZephyr({ hooks: recordDeployment(appDir, name) })(options)
+      : options;
   });
 }

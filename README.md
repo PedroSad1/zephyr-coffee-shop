@@ -185,3 +185,4 @@ docs/             architecture, deployment guide, ADRs, demo script
   - [0005 Checkout remote and contract evolution](docs/adr/0005-checkout-remote-and-contract-evolution.md)
   - [0006 Runtime event schemas](docs/adr/0006-runtime-event-schemas.md)
   - [0007 Promotion verified from CI](docs/adr/0007-promotion-verified-from-ci.md)
+  - [0008 Contracts bundled per app, not shared](docs/adr/0008-contracts-bundled-per-remote.md)

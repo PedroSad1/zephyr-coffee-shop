@@ -125,9 +125,10 @@ jobs:
         run: |
           export REMOTE_FALLBACKS=$(node tools/scripts/remote-fallbacks.mjs "$PRODUCTION_MANIFEST")
           echo "Fallbacks: $REMOTE_FALLBACKS"
-          pnpm nx build shell --output-style=static | tee shell-build.log
-          url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
-          if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi
+          pnpm nx build shell --output-style=static
+          # Written by the build once Zephyr has deployed it (tools/rspack/deploy.ts).
+          url=$(node -p "require('./apps/shell/zephyr-deployment.json').url")
+          case "$url" in https://*) ;; *) echo "::error::No deployed shell URL"; exit 1;; esac
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
   # Quality gate on the deployed candidate: the full Playwright suite, including the

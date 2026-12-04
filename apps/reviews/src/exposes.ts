@@ -1,18 +1,11 @@
-import type { ExposedPaths, Implements } from '@coffee/contracts';
-import type ProductReviews from './app/ProductReviews';
+import type { ExposedPaths } from '@coffee/contracts';
 
 /**
  * The modules this remote exposes, checked against the shell's contract
- * (`RemoteModuleMap` in @coffee/contracts): a missing or extra entry, or a component
- * that needs props the shell does not pass, fails this app's typecheck.
+ * (`RemoteModuleMap` in @coffee/contracts): a missing or extra entry fails this app's
+ * typecheck. exposes.spec.ts loads each file and checks that it serves the component
+ * the contract describes.
  */
 export const exposes = {
   './ProductReviews': './src/app/ProductReviews.tsx',
 } as const satisfies ExposedPaths<'reviews'>;
-
-export type ExposedModules = Implements<
-  'reviews',
-  {
-    ProductReviews: typeof ProductReviews;
-  }
->;

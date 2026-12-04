@@ -75,3 +75,6 @@ CLAUDE.md
 
 # Build output saved by CI and the contract test docs
 *-build.log
+
+# Written by deploying builds (tools/rspack/deploy.ts), read by CI
+zephyr-deployment.json

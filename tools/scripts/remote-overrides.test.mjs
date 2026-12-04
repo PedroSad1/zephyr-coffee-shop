@@ -1,27 +1,41 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import { test } from 'node:test';
 import { deployedRemotes, remoteOverrides } from './remote-overrides.mjs';
 
 const origin = (app, build) =>
   `https://sadrabelo-${build}-${app}-zephyr-coffee-shop-pedrosad1-abc-ze.zephyrcloud.app`;
 
-test('reads the URL of every app the build deployed, ignoring colours', () => {
-  const log = [
-    ' ZEPHYR     cart → ' + origin('cart', 13) + '/remoteEntry.js',
-    '\u001b[2m ZEPHYR \u001b[22m  ' + origin('cart', 50) + '\u001b[39m',
-    ' ZEPHYR   ' + origin('catalog', 49),
-  ].join('\n');
+/** An apps directory where each given app recorded a deployment (tools/rspack/deploy.ts). */
+function appsDir(deployments) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'apps-'));
+  for (const [app, url] of Object.entries(deployments)) {
+    mkdirSync(path.join(dir, app));
+    writeFileSync(
+      path.join(dir, app, 'zephyr-deployment.json'),
+      JSON.stringify({ app, url }),
+    );
+  }
+  mkdirSync(path.join(dir, 'shell-e2e'));
+  return dir;
+}
 
-  assert.deepEqual(deployedRemotes(log), {
+test('reads the version every app deployed in this run', () => {
+  const dir = appsDir({
+    cart: origin('cart', 50) + '/',
+    catalog: origin('catalog', 49),
+  });
+
+  assert.deepEqual(deployedRemotes(dir), {
     cart: origin('cart', 50),
     catalog: origin('catalog', 49),
   });
 });
 
-test('reads app names Zephyr truncates in the host', () => {
-  const host =
-    'https://sadrabelo-51-checkout-zephyr-coffee-shop-pedrosad-acd9a8426-ze.zephyrcloud.app';
-  assert.deepEqual(deployedRemotes(` ZEPHYR   ${host}`), { checkout: host });
+test('reads nothing when no app deployed', () => {
+  assert.deepEqual(deployedRemotes(appsDir({})), {});
 });
 
 test('maps the origin production serves to the origin this build deployed', () => {

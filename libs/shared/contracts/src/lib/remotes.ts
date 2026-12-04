@@ -7,8 +7,9 @@ import type { ComponentType } from 'react';
  * Both sides are checked against this one declaration. The shell imports only these
  * modules, typed from here (apps/shell/src/remotes.d.ts). Each remote lists its
  * `exposes` in `src/exposes.ts` with `ExposedPaths`, so a missing or extra module
- * fails its typecheck, and checks its components with `Implements`, so a component
- * that starts to require a prop fails too.
+ * fails its typecheck. Its `exposes.spec.ts` checks its components with
+ * `satisfies RemoteModuleMap[...]`, so a component that starts to require a prop
+ * fails too, and loads every exposed file to check it serves that component.
  *
  * Generated federation types (`dts`) would need every remote built and served before
  * the shell can typecheck, and would still say nothing about what an older deployed
@@ -29,12 +30,3 @@ export type ExposedPaths<Remote extends RemoteName> = {
     Module in keyof RemoteModuleMap[Remote] & string as `./${Module}`
   ]: string;
 };
-
-/**
- * Compiles only when `Modules` (the remote's components, by module name) can be
- * rendered the way the shell renders them.
- */
-export type Implements<
-  Remote extends RemoteName,
-  Modules extends RemoteModuleMap[Remote],
-> = Modules;

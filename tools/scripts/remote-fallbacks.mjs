@@ -1,5 +1,5 @@
 // Used by CI before building the shell: prints, as JSON, the remoteEntry.js of every
-// remote the production environment serves right now. The shell build reads it from
+// remote the production environment serves right now, and whether it is an ES module. The shell build reads it from
 // REMOTE_FALLBACKS and falls back to those versions when a pinned remote fails to load.
 //
 //   REMOTE_FALLBACKS=$(node tools/scripts/remote-fallbacks.mjs <zephyr-manifest.json URL>)
@@ -8,18 +8,21 @@
 // without fallbacks (its error boundaries still contain a failing remote).
 import { pathToFileURL } from 'node:url';
 
-/** Remote name → remoteEntry.js URL, from a Zephyr `zephyr-manifest.json`. */
+/**
+ * Remote name → `{ entry, type? }` from a Zephyr `zephyr-manifest.json`. `type` is
+ * `module` for an ES-module remote (Vite), which the runtime loads with import().
+ */
 export function fallbacksFromManifest(manifest) {
   const fallbacks = {};
   for (const [name, dependency] of Object.entries(
     manifest.dependencies ?? {},
   )) {
     const url = dependency?.remote_entry_url;
-    // ES-module remotes (Vite) need a module loader; the plugin loads scripts.
-    if (dependency?.library_type === 'module') continue;
-    if (typeof url === 'string' && url.startsWith('https://')) {
-      fallbacks[name] = url;
-    }
+    if (typeof url !== 'string' || !url.startsWith('https://')) continue;
+    fallbacks[name] =
+      dependency.library_type === 'module'
+        ? { entry: url, type: 'module' }
+        : { entry: url };
   }
   return fallbacks;
 }
