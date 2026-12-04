@@ -150,6 +150,22 @@ sequenceDiagram
   R->>H: cart:updated {itemCount: 3}
 ```
 
+### Before the cart answers, and in other tabs
+
+- **No `cart:add` before the cart is listening.** Events on `window` are not queued:
+  one sent before `CartRuntime` subscribes reaches nobody. So the catalog keeps "Add
+  to cart" disabled until the cart has answered its `cart:sync-request` with
+  `cart:updated` (`useCartAvailability`), and shows a notice if the shell reports
+  `cart:unavailable` instead. The only producer of `cart:add` waits for the
+  consumer, so the bus needs no buffer.
+- **Several tabs.** The cart is saved in `localStorage`, which every tab shares. The
+  cart store listens for `storage` events, which the browser fires in the other tabs
+  when one saves. It reloads the cart and `CartRuntime` announces it with
+  `cart:updated`, so the header, catalog and checkout of every open tab follow
+  ([`tabs.spec.ts`](../apps/shell-e2e/src/tabs.spec.ts)). The store also re-reads
+  storage when it starts listening, because the cart can change between creating it
+  and its first subscriber.
+
 ## Failure isolation
 
 Two layers. First the shell tries **another version** of the failing remote; only if
