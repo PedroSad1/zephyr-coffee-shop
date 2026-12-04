@@ -35,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ZE_CI_TOKEN: ${{ secrets.ZEPHYR_CI_TOKEN }}
+      # Builds upload only when asked; this job deploys the PR's preview.
+      ZE_DEPLOY: 'true'
       ZE_FAIL_BUILD: 'true'
     steps:
       - uses: actions/checkout@v5

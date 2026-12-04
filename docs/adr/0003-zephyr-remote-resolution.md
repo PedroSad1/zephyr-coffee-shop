@@ -24,7 +24,8 @@ in the shell's `package.json` under `zephyr:dependencies`.
   done through a Zephyr environment, which is also how rollback works. With the `*`
   selector, rebuilding the shell always picks up the newest remotes.
 - Local development works without Zephyr (`pnpm nx serve shell`).
-- Builds that should not upload (pull requests) set `ZE_DISABLED=true`.
+- Uploading is opt-in: only builds with `ZE_DEPLOY=true` (CI's deploy jobs) upload, so
+  a local or pull-request build never publishes a version.
 
 ## Alternatives considered
 

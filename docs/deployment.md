@@ -10,8 +10,9 @@ account is involved.
    `zephyr-rspack-plugin` for the Rspack apps (see
    [`tools/rspack/create-app-config.ts`](../tools/rspack/create-app-config.ts)) and from
    `vite-plugin-zephyr` for `reviews` (see
-   [`apps/reviews/vite.config.ts`](../apps/reviews/vite.config.ts)). It runs on
-   production builds only; dev servers never upload.
+   [`apps/reviews/vite.config.ts`](../apps/reviews/vite.config.ts)). It uploads only
+   when the build sets `ZE_DEPLOY=true`, which CI's deploy jobs do: a build on a laptop
+   or in the pull-request checks publishes nothing unless asked.
 2. A production build uploads the app's assets and creates an **immutable version**
    with its own URL, named `<user>-<build>-<app>-<repo>-<org>-<hash>-ze.zephyrcloud.app`.
    The application id comes from `package.json` name + git repository + git owner,
@@ -50,7 +51,7 @@ account is involved.
 Remotes go first: the shell can only resolve versions that already exist.
 
 ```bash
-pnpm nx run-many -t build -p catalog cart checkout reviews
+ZE_DEPLOY=true pnpm nx run-many -t build -p catalog cart checkout reviews
 ```
 
 Then, in the dashboard, create the `main` tag on each remote (application → **DevOps**
@@ -67,7 +68,7 @@ node tools/scripts/use-latest-remote.mjs apps/shell/package.json catalog
 the build)
 
 ```bash
-pnpm nx build shell
+ZE_DEPLOY=true pnpm nx build shell
 ```
 
 The first build opens a browser to sign in to Zephyr; later builds reuse the session.
@@ -95,7 +96,7 @@ Three workflows:
 
 | Workflow                                                            | Job                       | When                          | What                                                                                                           |
 | ------------------------------------------------------------------- | ------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](../.github/workflows/ci.yml)                             | `checks`                  | pull request, push to main    | Prettier; `nx affected -t lint typecheck test build` with `ZE_DISABLED=true` (no upload)                       |
+| [`ci.yml`](../.github/workflows/ci.yml)                             | `checks`                  | pull request, push to main    | Prettier; `nx affected -t lint typecheck test build` (no `ZE_DEPLOY`, so nothing uploads)                      |
 |                                                                     | `e2e`                     | pull request, push to main    | Playwright suite against the dev servers                                                                       |
 |                                                                     | `deploy`                  | push to main, after both pass | Affected remotes, then **always** a new shell: the release candidate                                           |
 |                                                                     | `verify-release`          | after `deploy`                | Playwright suite against the deployed candidate; its URL and promotion steps go to the run summary             |
@@ -138,17 +139,9 @@ change gets tested in the exact combination that would ship.
    for a remote this PR rebuilt answered by the PR's build (see
    [Cross-version contract test](#cross-version-contract-test)).
 7. Runs Lighthouse on the home and product pages (3 runs each, desktop) and asserts the
-   budgets in [`lighthouserc.json`](../lighthouserc.json): accessibility ≥ 0.95, best
-   practices ≥ 0.9 and SEO ≥ 0.9 fail the job; performance < 0.8 and more than 450 kB
-   of script only warn, because timings on a shared runner are noisy. The reports are
-   attached to the run as the `lighthouse-preview` artifact, not uploaded to public
-   storage.
-
-The budgets were set from production measurements (performance 0.84 / 0.92,
-accessibility 0.96, best practices 0.96, SEO 1.0; about 260 kB of script), so they catch
-a regression without failing on today's numbers. On the GitHub runner the same home
-page scored 0.69–0.74 for performance (first preview run), which is why performance
-warns instead of failing.
+   budgets in [`lighthouserc.json`](../lighthouserc.json) (set just under production's
+   scores). Accessibility, best practices and SEO fail the job; performance and script
+   size only warn, because timings on a shared runner are noisy.
 
 ### Cross-version contract test
 
@@ -177,19 +170,6 @@ prOrigin }`.
 It is skipped when the PR changed no remote production serves, e.g. a new remote or a
 shell-only change. The Vite remote (`reviews`) is not in the production manifest's
 dependencies, so it is not swapped.
-
-To run it locally against production, with the log of a local build:
-
-```bash
-pnpm nx run-many -t build --projects=cart,catalog --output-style=static | tee remotes-build.log
-```
-
-```bash
-E2E_BASE_URL=https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app \
-E2E_REMOTE_OVERRIDES=$(node tools/scripts/remote-overrides.mjs \
-  https://production-shell-zephyr-coffee-shop-pedrosad1-ze.zephyrcloud.app/zephyr-manifest.json remotes-build.log) \
-pnpm nx e2e shell-e2e --skip-nx-cache -- src/contract.spec.ts
-```
 
 Previews never reach `main`: main builds resolve remotes only through the `main` tag.
 Pull requests from forks are skipped, because they cannot read the Zephyr token.
@@ -286,8 +266,7 @@ shell. Timeouts are longer in this mode because remotes come over the network.
 | `ZE40001` resolving `catalog@main`                             | The remote has no `main` tag, or the tag matches no version yet (no CI build from `main`). Create the tag, or build the shell with `use-latest-remote.mjs` (see First deploy).                                                    |
 | Shell pins `t-main-…` URLs                                     | `apps/shell/zephyr.config.ts` is missing `dependencyUrlMode: 'version'`; the shell would follow the tag instead of the version it was tested with.                                                                                |
 | No preview comment on a PR                                     | The PR comes from a fork (no secrets), or the workflow lacks `pull-requests: write`.                                                                                                                                              |
-| Build succeeds but nothing uploads                             | `ZE_DISABLED=true` is set, or the build ran in development mode. Build caching is off in `nx.json` because every production build is a deploy, so a cache hit cannot skip an upload.                                              |
+| Build succeeds but nothing uploads                             | `ZE_DEPLOY=true` is not set (uploads are opt-in), or the build ran in development mode. Build caching is off in `nx.json` so a cache hit cannot skip an upload in the deploy jobs.                                                |
 | CI deploy fails with an auth error                             | `ZEPHYR_CI_TOKEN` is missing or expired; create a new token and update the secret.                                                                                                                                                |
 | Footer shows `· fallback` on a remote                          | The version the shell pins failed to load and it is running the one production served at build time. Check that the pinned version's URL (shell `zephyr-manifest.json`) still loads.                                              |
-| Whole page blank when one remote is down                       | Fixed: Module Federation uses `shareStrategy: 'loaded-first'`, so remotes load on first use and fail inside an error boundary.                                                                                                    |
 | Shell shows an old remote                                      | Expected: shell builds pin remote versions. Promote a newer release candidate, or pick the remote in the environment's **Dependencies** tab (it is not updated when the environment's shell version changes).                     |

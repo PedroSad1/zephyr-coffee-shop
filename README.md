@@ -42,6 +42,40 @@ flowchart LR
   Checkout -- "checkout:completed" --> Bus
 ```
 
+## Scope: what the brief asked for, and what is extra
+
+**The brief:** deploy a Module Federation application with Zephyr's default cloud
+integration. The core that answers it:
+
+- one host and independently deployed remotes, built with Rspack, plus one with Vite;
+- every build uploaded to Zephyr as an immutable version, remotes resolved through
+  `zephyr:dependencies` tags instead of URLs in code;
+- a `production` environment with a stable URL, released and rolled back without a
+  rebuild.
+
+**Extras**, each added for one reason and removable on its own:
+
+| Extra                                              | Why it is here                                                               |
+| -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Release candidate per merge, tested on Zephyr      | What is promoted is exactly the combination that was tested                  |
+| Pull-request previews                              | Review a change deployed, not only built                                     |
+| Cross-version contract test                        | A remote ships alone, so it must work with the shell already live            |
+| Runtime event schemas and the contract baseline    | Events cross deployments, where TypeScript cannot check them                 |
+| Fallback to production's version, error boundaries | One broken remote must not take the shop down                                |
+| Promotion check (`verify-promotion`)               | Promotion is manual in the dashboard; CI proves what the URL actually serves |
+| "New version available" banner                     | Open tabs keep the build they loaded                                         |
+| axe, Lighthouse                                    | Cheap guards on accessibility and performance regressions                    |
+
+With only a few hours, I would keep the core, previews and error boundaries, and cut
+the rest: each extra makes sense only once several teams release on their own.
+
+## How it was built
+
+A solo project: there is no second reviewer, so pull requests are merged by their
+author once CI is green. Review came from automated code-review passes (AI-assisted)
+on each change, read and triaged by me; the fixes they led to are their own commits
+(e.g. "address the code review"). Decisions are recorded as ADRs in `docs/adr/`.
+
 ## Stack
 
 | Concern       | Choice                                                                         |
@@ -76,15 +110,15 @@ Open <http://localhost:8100>. Serving the shell also starts `catalog` (8101), `c
 
 ## Commands
 
-| Command                                      | What it does                                        |
-| -------------------------------------------- | --------------------------------------------------- |
-| `pnpm nx serve shell`                        | Run the whole shop locally with hot reload          |
-| `pnpm nx run-many -t lint typecheck test`    | Lint, type-check and unit-test every project        |
-| `ZE_DISABLED=true pnpm nx run-many -t build` | Production build of every app **without** uploading |
-| `pnpm nx e2e shell-e2e`                      | Playwright suite (starts the dev servers itself)    |
-| `pnpm nx build cart`                         | Production build of `cart` **and deploy to Zephyr** |
-| `pnpm nx affected -t build`                  | Build and deploy only what changed                  |
-| `pnpm nx graph`                              | Explore the project graph                           |
+| Command                                    | What it does                                        |
+| ------------------------------------------ | --------------------------------------------------- |
+| `pnpm nx serve shell`                      | Run the whole shop locally with hot reload          |
+| `pnpm nx run-many -t lint typecheck test`  | Lint, type-check and unit-test every project        |
+| `pnpm nx run-many -t build`                | Production build of every app, no upload            |
+| `pnpm nx e2e shell-e2e`                    | Playwright suite (starts the dev servers itself)    |
+| `ZE_DEPLOY=true pnpm nx build cart`        | Production build of `cart` **and deploy to Zephyr** |
+| `ZE_DEPLOY=true pnpm nx affected -t build` | Build and deploy only what changed                  |
+| `pnpm nx graph`                            | Explore the project graph                           |
 
 ## Deployment
 
@@ -130,7 +164,7 @@ apps/
   reviews/        remote built with Vite: ProductReviews
   shell-e2e/      Playwright tests
 libs/shared/
-  contracts/      domain types + typed emit/subscribe event contract
+  contracts/      domain types, typed event contract, remote module contract
   data/           static product catalog
   ui/             design tokens and components
 tools/rspack/     createAppConfig (Rspack + Module Federation + Zephyr), build info
@@ -149,3 +183,5 @@ docs/             architecture, deployment guide, ADRs, demo script
   - [0003 Remote resolution through Zephyr](docs/adr/0003-zephyr-remote-resolution.md)
   - [0004 Release candidates, previews and a Vite remote](docs/adr/0004-release-candidates-previews-vite-remote.md)
   - [0005 Checkout remote and contract evolution](docs/adr/0005-checkout-remote-and-contract-evolution.md)
+  - [0006 Runtime event schemas](docs/adr/0006-runtime-event-schemas.md)
+  - [0007 Promotion verified from CI](docs/adr/0007-promotion-verified-from-ci.md)

@@ -8,7 +8,7 @@ the repository root, the Zephyr dashboard signed in, cart cleared in the deploye
 - README diagram: one host, four remotes (one built with Vite), Zephyr in front,
   events between them.
 - `apps/` and `libs/shared/`; point at `tools/rspack/create-app-config.ts`:
-  one config for all apps, `withZephyr()` on production builds, singleton React.
+  one config for all apps, `withZephyr()` on deploying builds (`ZE_DEPLOY=true`), singleton React.
 - `apps/shell/package.json` → `zephyr:dependencies`: no remote URL in code, `@main` tags.
 - `apps/reviews/vite.config.ts`: a Vite remote consumed by the Rspack shell.
 
@@ -17,7 +17,7 @@ the repository root, the Zephyr dashboard signed in, cart cleared in the deploye
 Show the order: remotes first, then the host.
 
 ```bash
-pnpm nx build cart
+ZE_DEPLOY=true pnpm nx build cart
 ```
 
 - Point at the output: the Zephyr version URL printed by the plugin.
