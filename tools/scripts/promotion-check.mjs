@@ -69,40 +69,90 @@ export function releaseDifferences(candidate, served) {
   return differences;
 }
 
-/** `{ shell, manifest }` as the given shell URL serves them now, bypassing caches. */
-async function readRelease(origin) {
-  const get = (path) =>
-    fetch(`${origin}${path}?t=${Date.now()}`, {
+/** The wait in seconds, or null unless it is a finite number of seconds, zero or more. */
+export function parseSeconds(value) {
+  if (!/^\d+(\.\d+)?$/.test(value)) return null;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) ? seconds : null;
+}
+
+/**
+ * `{ shell, manifest }` as the given shell URL serves them now, bypassing caches.
+ * `shell` is null only when version.json is not deployed (404); any other failure
+ * throws, so the caller retries instead of skipping the shell comparison.
+ */
+export async function readRelease(origin, fetchFile = fetch) {
+  const get = async (path) => {
+    const response = await fetchFile(`${origin}${path}?t=${Date.now()}`, {
       cache: 'no-store',
       headers: { 'cache-control': 'no-cache' },
       signal: AbortSignal.timeout(15_000),
     });
+    if (response.status === 404 && path === '/version.json') return null;
+    if (!response.ok) {
+      throw new Error(`${origin}${path}: HTTP ${response.status}`);
+    }
+    return response.text();
+  };
 
-  const manifestResponse = await get('/zephyr-manifest.json');
-  if (!manifestResponse.ok) {
-    throw new Error(
-      `${origin}/zephyr-manifest.json: HTTP ${manifestResponse.status}`,
-    );
+  const [manifest, version] = await Promise.all([
+    get('/zephyr-manifest.json'),
+    get('/version.json'),
+  ]);
+  return { shell: version?.trim() ?? null, manifest: JSON.parse(manifest) };
+}
+
+const usage =
+  'Usage: promotion-check.mjs <candidate shell URL> <environment URL> [seconds]';
+
+/** Reads the release, retrying on failure until the deadline; null once it passed. */
+async function readUntil(origin, deadline, describeFailure) {
+  for (;;) {
+    try {
+      return await readRelease(origin);
+    } catch (error) {
+      if (Date.now() >= deadline) {
+        console.error(`${describeFailure}: ${error.message}`);
+        return null;
+      }
+      console.log(`Not yet: ${describeFailure}: ${error.message}`);
+      await pause(deadline);
+    }
   }
-  const versionResponse = await get('/version.json');
-  const shell = versionResponse.ok
-    ? (await versionResponse.text()).trim()
-    : null;
-  return { shell, manifest: await manifestResponse.json() };
+}
+
+function pause(deadline) {
+  const wait = Math.min(20_000, Math.max(0, deadline - Date.now()));
+  return new Promise((resolve) => setTimeout(resolve, wait));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const [candidateUrl, environmentUrl, seconds = '600'] = process.argv.slice(2);
-  if (!candidateUrl || !environmentUrl) {
-    console.error(
-      'Usage: promotion-check.mjs <candidate shell URL> <environment URL> [seconds]',
-    );
+  const [candidateUrl, environmentUrl, secondsArgument = '600'] =
+    process.argv.slice(2);
+  const seconds = parseSeconds(secondsArgument);
+  let candidateOrigin;
+  let environmentOrigin;
+  try {
+    candidateOrigin = new URL(candidateUrl).origin;
+    environmentOrigin = new URL(environmentUrl).origin;
+  } catch {
+    candidateOrigin = undefined;
+  }
+  if (!candidateOrigin || seconds === null) {
+    console.error(usage);
+    if (seconds === null) {
+      console.error(`"${secondsArgument}" is not a number of seconds.`);
+    }
     process.exit(2);
   }
-  const origin = (url) => new URL(url).origin;
-  const deadline = Date.now() + Number(seconds) * 1000;
+  const deadline = Date.now() + seconds * 1000;
 
-  const candidate = await readRelease(origin(candidateUrl));
+  const candidate = await readUntil(
+    candidateOrigin,
+    deadline,
+    'could not read the candidate',
+  );
+  if (candidate === null) process.exit(1);
   if (candidate.shell === null) {
     console.log(
       'The candidate has no version.json (built before it existed): comparing remotes only.',
@@ -114,7 +164,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     try {
       differences = releaseDifferences(
         candidate,
-        await readRelease(origin(environmentUrl)),
+        await readRelease(environmentOrigin),
       );
     } catch (error) {
       differences = [`could not read the environment: ${error.message}`];
@@ -132,7 +182,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       process.exit(1);
     }
     console.log(`Not yet: ${differences.join('; ')}`);
-    const wait = Math.min(20_000, Math.max(0, deadline - Date.now()));
-    await new Promise((resolve) => setTimeout(resolve, wait));
+    await pause(deadline);
   }
 }

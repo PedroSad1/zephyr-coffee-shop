@@ -1,8 +1,9 @@
 import { Button, EmptyState } from '@coffee/ui';
 import { Link } from 'react-router-dom';
 import {
+  reloadLatest,
   updateStatus,
-  useUpdateAvailable,
+  useUpdate,
   type UpdateStatus,
 } from './update-status';
 
@@ -12,20 +13,31 @@ export interface NotFoundPageProps {
 }
 
 /**
- * Also checks for a newer release on the spot: a route this shell does not know is
- * often one a newer release added, linked from a remote that is already newer.
+ * Also checks for a newer release on the spot. Routes live in the shell, so when
+ * production serves a newer shell, a route this one does not know is probably one
+ * that release added (linked from a remote that is already newer).
  */
 export function NotFoundPage({
   status = updateStatus,
-  onReload = () => window.location.reload(),
+  onReload = () => void reloadLatest(),
 }: NotFoundPageProps) {
-  const newerRelease = useUpdateAvailable(status);
-  if (newerRelease) {
+  const newerShell = useUpdate(status) === 'shell';
+  const backToShop = (
+    <Link to="/" className="text-brand font-medium underline">
+      Back to the shop
+    </Link>
+  );
+  if (newerShell) {
     return (
       <EmptyState
         title="Page not found"
         description="This page is probably part of a newer version of the shop than the one open in this tab."
-        action={<Button onClick={onReload}>Reload</Button>}
+        action={
+          <div className="flex items-center justify-center gap-4">
+            <Button onClick={onReload}>Reload</Button>
+            {backToShop}
+          </div>
+        }
       />
     );
   }
@@ -33,11 +45,7 @@ export function NotFoundPage({
     <EmptyState
       title="Page not found"
       description="That page doesn't exist in our shop."
-      action={
-        <Link to="/" className="text-brand font-medium underline">
-          Back to the shop
-        </Link>
-      }
+      action={backToShop}
     />
   );
 }

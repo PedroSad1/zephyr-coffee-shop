@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { releaseDifferences } from './promotion-check.mjs';
+import {
+  parseSeconds,
+  readRelease,
+  releaseDifferences,
+} from './promotion-check.mjs';
 
 const entry = (app, build) =>
   `https://sadrabelo-${build}-${app}-zephyr-coffee-shop-pedrosad1-abc-ze.zephyrcloud.app/remoteEntry.js`;
@@ -94,4 +98,70 @@ test('names the full URL when a remote URL carries no build number', () => {
   assert.deepEqual(releaseDifferences(candidate, served), [
     'cart: the environment loads https://cart.example/b.js, the candidate pins https://cart.example/a.js',
   ]);
+});
+
+test('accepts a wait in whole or fractional seconds, zero included', () => {
+  assert.equal(parseSeconds('600'), 600);
+  assert.equal(parseSeconds('0'), 0);
+  assert.equal(parseSeconds('1.5'), 1.5);
+});
+
+test('rejects a wait that is not a number of seconds', () => {
+  for (const value of ['', 'ten', '-5', 'Infinity', '10m']) {
+    assert.equal(parseSeconds(value), null, value);
+  }
+});
+
+/** A fetch that answers each path with the given status and body. */
+function serving(files) {
+  return async (url) => {
+    const path = new URL(url).pathname;
+    const [status, body] = files[path] ?? [404, 'Not found'];
+    return new Response(body, { status });
+  };
+}
+const manifestJson = JSON.stringify(manifest({ cart: 75 }));
+
+test('reads the shell build and the manifest an environment serves', async () => {
+  const release = await readRelease(
+    'https://env.example',
+    serving({
+      '/zephyr-manifest.json': [200, manifestJson],
+      '/version.json': [200, '{"app":"shell"}\n'],
+    }),
+  );
+  assert.deepEqual(release, {
+    shell: '{"app":"shell"}',
+    manifest: manifest({ cart: 75 }),
+  });
+});
+
+test('reads no shell build where version.json is not deployed', async () => {
+  const release = await readRelease(
+    'https://env.example',
+    serving({ '/zephyr-manifest.json': [200, manifestJson] }),
+  );
+  assert.equal(release.shell, null);
+});
+
+test('fails instead of reading no shell build when version.json errors', async () => {
+  // A 503 says nothing about the shell; treating it as "no version.json" would skip
+  // the shell comparison for the candidate.
+  await assert.rejects(
+    readRelease(
+      'https://env.example',
+      serving({
+        '/zephyr-manifest.json': [200, manifestJson],
+        '/version.json': [503, ''],
+      }),
+    ),
+    /version\.json: HTTP 503/,
+  );
+});
+
+test('fails when the manifest cannot be read', async () => {
+  await assert.rejects(
+    readRelease('https://env.example', serving({})),
+    /zephyr-manifest\.json: HTTP 404/,
+  );
 });

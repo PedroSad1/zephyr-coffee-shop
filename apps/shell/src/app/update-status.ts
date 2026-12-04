@@ -2,21 +2,27 @@ import { currentAppVersion } from '@coffee/contracts';
 import { useEffect, useSyncExternalStore } from 'react';
 
 /**
- * Detects that production now serves another release than the one this page is
- * running. A tab opened before a release keeps the old shell in memory while remotes
- * resolve to their new versions, so the two can disagree (e.g. a new cart links to a
- * route the old shell does not have). The environment's `zephyr-manifest.json` changes
- * whenever any remote is promoted, and the shell's own `version.json` tells which shell
- * build is deployed. A stale `main.js` can also come from the browser cache itself:
- * the host serves it with `stale-while-revalidate`, so a plain reload may run the
- * previous build once.
+ * Detects that production now serves another release than the one this page runs.
+ *
+ * - **A newer shell.** Routes live in the shell, so a tab on an older shell 404s on a
+ *   page a newer release added (e.g. linked from a newer remote). The host serves
+ *   `main.js` with `stale-while-revalidate`, so even a fresh load can run the previous
+ *   shell once. The deployed shell's `version.json` is compared with the build this
+ *   code was compiled with.
+ * - **Newer remotes.** The Zephyr runtime resolves every remote from the manifest it
+ *   fetched when the page loaded, so an open tab keeps its remote versions after a
+ *   release. The environment's `zephyr-manifest.json` is compared with the one read
+ *   when the page started.
  */
 
 const MANIFEST_URL = '/zephyr-manifest.json';
 /** Emitted by every build next to its bundle (tools/rspack/create-app-config.ts). */
 const VERSION_URL = '/version.json';
+/** The shell's entry files: un-hashed, so the browser may hold an old copy. */
+const ENTRY_FILES = ['/main.js', '/main.css'];
 /** How often an open, visible tab looks again. Also checked when it regains focus. */
 const CHECK_EVERY_MS = 5 * 60_000;
+const REQUEST_TIMEOUT_MS = 10_000;
 
 interface ZephyrManifest {
   timestamp: string;
@@ -32,7 +38,7 @@ function isManifest(value: unknown): value is ZephyrManifest {
   );
 }
 
-/** What identifies a release: the shell build and the version of every remote. */
+/** What identifies the environment's remotes: its timestamp and every remote's URL. */
 export function manifestFingerprint(manifest: unknown): string | null {
   if (!isManifest(manifest)) return null;
   const remotes = Object.entries(manifest.dependencies ?? {})
@@ -52,7 +58,7 @@ export function shellIdentity(build: unknown): string | null {
   return `${app} ${commit} ${builtAt}`;
 }
 
-/** What production serves now. Each part is null when it cannot be read. */
+/** What production serves now. Each part is null when that file is not deployed. */
 export interface Release {
   /** The deployed shell build, from its version.json. */
   shell: string | null;
@@ -60,61 +66,78 @@ export interface Release {
   remotes: string | null;
 }
 
+/** `shell`: production serves another shell build; `remotes`: only other remotes. */
+export type Update = 'none' | 'remotes' | 'shell';
+
 export interface UpdateStatus {
-  /** Compares production with this page; the first call records the remotes it runs. */
+  /** Compares production with this page; the first reading records its remotes. */
   check(): Promise<void>;
-  isAvailable(): boolean;
+  current(): Update;
   subscribe(listener: () => void): () => void;
 }
 
 /**
+ * @param fetchRelease reads what production serves; rejects when it cannot tell
+ * (offline, server error, timeout), and the next check simply tries again.
  * @param ownShell the identity this shell was compiled with. A shell knows its own
  * build, so a stale one is caught on the first check; remote versions have no such
- * constant and are compared with the first ones seen.
+ * constant and are compared with the first reading.
  */
 export function createUpdateStatus(
   fetchRelease: () => Promise<Release>,
   ownShell: string | null,
 ): UpdateStatus {
-  // undefined: not known yet; null: nothing deployed here, so nothing to compare.
-  let runningRemotes: string | null | undefined;
-  let available = false;
+  let started = false;
+  let off = false;
+  // The remotes this page runs; null when the environment has no manifest.
+  let runningRemotes: string | null = null;
+  let update: Update = 'none';
   let inFlight: Promise<void> | null = null;
   const listeners = new Set<() => void>();
+
+  function report(next: Update) {
+    if (next === update) return;
+    update = next;
+    listeners.forEach((listener) => listener());
+  }
 
   async function compare() {
     let latest: Release;
     try {
       latest = await fetchRelease();
     } catch {
-      return; // Offline or blocked: try again on the next check.
+      return;
     }
-    if (runningRemotes === undefined) {
-      const deployed = latest.shell !== null || latest.remotes !== null;
-      runningRemotes = deployed ? latest.remotes : null;
-      if (!deployed) return;
+    if (!started) {
+      started = true;
+      runningRemotes = latest.remotes;
+      // Neither file exists, e.g. a local dev server: there is nothing to follow.
+      off = latest.shell === null && latest.remotes === null;
     }
-    const newerShell =
-      ownShell !== null && latest.shell !== null && latest.shell !== ownShell;
-    const newerRemotes =
+    if (
+      ownShell !== null &&
+      latest.shell !== null &&
+      latest.shell !== ownShell
+    ) {
+      report('shell');
+    } else if (
       runningRemotes !== null &&
       latest.remotes !== null &&
-      latest.remotes !== runningRemotes;
-    if (newerShell || newerRemotes) {
-      available = true;
-      listeners.forEach((listener) => listener());
+      latest.remotes !== runningRemotes
+    ) {
+      report('remotes');
     }
   }
 
   return {
     check() {
-      if (available || runningRemotes === null) return Promise.resolve();
+      if (off || update === 'shell') return Promise.resolve();
       inFlight ??= compare().finally(() => {
         inFlight = null;
       });
       return inFlight;
     },
-    isAvailable: () => available,
+    current: () => update,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -122,11 +145,21 @@ export function createUpdateStatus(
   };
 }
 
-async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url, { cache: 'no-store' });
-  if (!response.ok) return null;
-  // A single-page host may answer a missing file with index.html.
-  return response.json().catch(() => null);
+/**
+ * A deployed JSON file, fresh from the origin (the edge may hold a stale copy of
+ * `version.json`). Null when it is not deployed: a 404, or a single-page host
+ * answering with its index.html. Throws when the answer says nothing (server error,
+ * timeout), so the caller tries again later instead of concluding anything.
+ */
+export async function fetchJson(url: string): Promise<unknown> {
+  const response = await fetch(`${url}?t=${Date.now()}`, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  if (!response.headers.get('content-type')?.includes('json')) return null;
+  return response.json();
 }
 
 export const updateStatus = createUpdateStatus(async () => {
@@ -141,23 +174,35 @@ export const updateStatus = createUpdateStatus(async () => {
 }, shellIdentity(currentAppVersion()));
 
 /**
- * True once production serves a newer release. Checks on mount, whenever the tab
- * becomes visible again, and every few minutes while it stays visible.
+ * Reloads into the release production serves. A plain reload revalidates only the
+ * document; the un-hashed entry files could still run from the browser cache.
  */
-export function useUpdateAvailable(
-  status: UpdateStatus = updateStatus,
-): boolean {
+export async function reloadLatest(
+  reload: () => void = () => window.location.reload(),
+): Promise<void> {
+  await Promise.allSettled(
+    ENTRY_FILES.map((file) => fetch(file, { cache: 'reload' })),
+  );
+  reload();
+}
+
+/**
+ * What production serves that this page does not. Reads once on mount, whether or not
+ * the tab is visible (the first reading is this page's baseline), then again when the
+ * tab becomes visible and every few minutes while it stays visible.
+ */
+export function useUpdate(status: UpdateStatus = updateStatus): Update {
   useEffect(() => {
-    const check = () => {
+    void status.check();
+    const recheck = () => {
       if (document.visibilityState === 'visible') void status.check();
     };
-    check();
-    document.addEventListener('visibilitychange', check);
-    const timer = window.setInterval(check, CHECK_EVERY_MS);
+    document.addEventListener('visibilitychange', recheck);
+    const timer = window.setInterval(recheck, CHECK_EVERY_MS);
     return () => {
-      document.removeEventListener('visibilitychange', check);
+      document.removeEventListener('visibilitychange', recheck);
       window.clearInterval(timer);
     };
   }, [status]);
-  return useSyncExternalStore(status.subscribe, status.isAvailable);
+  return useSyncExternalStore(status.subscribe, status.current);
 }

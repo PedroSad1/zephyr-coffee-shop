@@ -64,7 +64,10 @@ test.describe('shopping flow', () => {
     await expect(
       page.getByRole('heading', { name: 'Thank you, Ada!' }),
     ).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('$66.40');
+    // Scoped to the page: the shell's update banner is a status region too.
+    await expect(page.getByRole('main').getByRole('status')).toContainText(
+      '$66.40',
+    );
     // The cart (another micro-frontend) emptied itself on checkout:completed.
     await expect(
       page.getByRole('link', { name: 'Cart', exact: true }),
