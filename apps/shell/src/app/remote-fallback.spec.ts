@@ -2,7 +2,13 @@ import { createRemoteFallbackPlugin } from './remote-fallback';
 
 type Plugin = ReturnType<typeof createRemoteFallbackPlugin>;
 
-const FALLBACKS = { cart: 'https://cart-previous.example/remoteEntry.js' };
+const FALLBACKS = {
+  cart: { entry: 'https://cart-previous.example/remoteEntry.js' },
+  reviews: {
+    entry: 'https://reviews-previous.example/remoteEntry.js',
+    type: 'module',
+  },
+} as const;
 type ErrorArgs = Parameters<NonNullable<Plugin['errorLoadRemote']>>[0];
 type RemoteInfo = NonNullable<ErrorArgs['remote']>;
 
@@ -49,7 +55,7 @@ describe('createRemoteFallbackPlugin', () => {
     expect(host.registerRemotes).toHaveBeenCalledWith([
       {
         name: 'cart__fallback',
-        entry: FALLBACKS.cart,
+        entry: FALLBACKS.cart.entry,
         entryGlobalName: 'cart',
       },
     ]);
@@ -58,7 +64,7 @@ describe('createRemoteFallbackPlugin', () => {
       undefined,
     );
     expect(result).toEqual({ default: 'module cart__fallback/CartPage' });
-    expect(onFallback).toHaveBeenCalledWith('cart', FALLBACKS.cart);
+    expect(onFallback).toHaveBeenCalledWith('cart', FALLBACKS.cart.entry);
   });
 
   it('returns a module factory when the bundler is the caller', async () => {
@@ -89,6 +95,35 @@ describe('createRemoteFallbackPlugin', () => {
     );
   });
 
+  it('loads the fallback of an ES-module remote as a module', async () => {
+    const host = fakeHost();
+    const plugin = createRemoteFallbackPlugin(FALLBACKS, vi.fn());
+
+    await plugin.errorLoadRemote?.(
+      failure(host, {
+        id: 'reviews/ProductReviews',
+        expose: './ProductReviews',
+        remote: {
+          ...remoteInfo('reviews', 'https://reviews-new.example/remoteEntry.js'),
+          type: 'module',
+        },
+      }),
+    );
+
+    expect(host.registerRemotes).toHaveBeenCalledWith([
+      {
+        name: 'reviews__fallback',
+        entry: FALLBACKS.reviews.entry,
+        entryGlobalName: 'reviews',
+        type: 'module',
+      },
+    ]);
+    expect(host.loadRemote).toHaveBeenCalledWith(
+      'reviews__fallback/ProductReviews',
+      undefined,
+    );
+  });
+
   it('lets the error through when the remote has no fallback', async () => {
     const host = fakeHost();
     const plugin = createRemoteFallbackPlugin({}, vi.fn());
@@ -106,7 +141,7 @@ describe('createRemoteFallbackPlugin', () => {
     const result = await plugin.errorLoadRemote?.(
       failure(host, {
         id: 'cart__fallback/CartPage',
-        remote: remoteInfo('cart__fallback', FALLBACKS.cart),
+        remote: remoteInfo('cart__fallback', FALLBACKS.cart.entry),
       }),
     );
 
@@ -119,7 +154,7 @@ describe('createRemoteFallbackPlugin', () => {
     const plugin = createRemoteFallbackPlugin(FALLBACKS, vi.fn());
 
     const result = await plugin.errorLoadRemote?.(
-      failure(host, { remote: remoteInfo('cart', FALLBACKS.cart) }),
+      failure(host, { remote: remoteInfo('cart', FALLBACKS.cart.entry) }),
     );
 
     expect(result).toBeUndefined();

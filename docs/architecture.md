@@ -169,15 +169,17 @@ same module from it.
   `REMOTE_FALLBACKS`. A release candidate therefore falls back to the versions that
   were live, and verified, when it was built: the last known good.
 - **Visible:** the footer marks the remote, e.g. `cart #13 · 2aca7d9 · fallback`.
-- **Not for the Vite remote:** its entry is an ES module, and the plugin loads
-  fallbacks as scripts. `reviews` goes straight to its error boundary.
+- **The Vite remote too:** the manifest marks its entry as an ES module
+  (`library_type: module`), so its fallback is registered with `type: 'module'` and
+  the runtime loads it with `import()` instead of a script tag.
 - **Runs before React exists:** runtime plugins execute before the shared scope is
   initialised, so the plugin announces fallbacks with a DOM event instead of importing
   React; [`fallback-status.ts`](../apps/shell/src/app/fallback-status.ts) turns it into
   state for the footer.
-- Locally each Rspack remote falls back from its `mf-manifest.json` to its
+- Locally each remote falls back from its `mf-manifest.json` to its
   `remoteEntry.js`, so [`fallback.spec.ts`](../apps/shell-e2e/src/fallback.spec.ts)
-  exercises the path by breaking only the manifest.
+  exercises the path, for the cart and for the Vite remote, by breaking only the
+  manifest.
 
 ### Error boundaries
 

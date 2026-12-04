@@ -14,12 +14,12 @@ test('maps each remote production serves to its remoteEntry.js', () => {
   };
 
   assert.deepEqual(fallbacksFromManifest(manifest), {
-    cart: entry('cart', 13),
-    catalog: entry('catalog', 14),
+    cart: { entry: entry('cart', 13) },
+    catalog: { entry: entry('catalog', 14) },
   });
 });
 
-test('skips ES-module remotes, which the fallback plugin loads as scripts', () => {
+test('marks ES-module remotes (Vite), which load with import()', () => {
   const manifest = {
     dependencies: {
       reviews: {
@@ -29,7 +29,9 @@ test('skips ES-module remotes, which the fallback plugin loads as scripts', () =
     },
   };
 
-  assert.deepEqual(fallbacksFromManifest(manifest), {});
+  assert.deepEqual(fallbacksFromManifest(manifest), {
+    reviews: { entry: entry('reviews', 3), type: 'module' },
+  });
 });
 
 test('skips entries that are not https URLs', () => {
