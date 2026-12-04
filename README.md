@@ -169,14 +169,13 @@ libs/shared/
   ui/             design tokens and components
 tools/rspack/     createAppConfig (Rspack + Module Federation + Zephyr), build info
 tools/scripts/    use-latest-remote: points a preview shell at a PR's remotes
-docs/             architecture, deployment guide, ADRs, demo script
+docs/             architecture, deployment guide, ADRs
 ```
 
 ## Documentation
 
 - [Architecture](docs/architecture.md) — ownership, event contract, failure isolation.
 - [Deployment guide](docs/deployment.md) — Zephyr setup, CI, promotion and rollback.
-- [Demo script](docs/demo-script.md) — the recorded walkthrough, step by step.
 - Architecture decision records:
   - [0001 Nx monorepo with Rspack](docs/adr/0001-nx-monorepo-with-rspack.md)
   - [0002 Event-based communication between micro-frontends](docs/adr/0002-event-based-cross-mfe-communication.md)
