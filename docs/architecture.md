@@ -53,9 +53,24 @@ way micro-frontends talk is the event contract below. Inside the shared librarie
 | `data`      | `layer:data`      | `layer:contracts` |
 
 Each library's `src/index.ts` lists its public API by name (no `export *`), so an
-internal helper cannot become part of a cross-deployment contract by accident. The
-target structure, and what is deliberately left as it is, is in
-[`architecture/FEATURE-ARCH-TARGET.md`](architecture/FEATURE-ARCH-TARGET.md).
+internal helper cannot become part of a cross-deployment contract by accident.
+
+### Typed module boundary
+
+What each remote exposes, and the props the shell renders it with, is declared once in
+[`RemoteModuleMap`](../libs/shared/contracts/src/lib/remotes.ts). Both sides are checked
+against it at typecheck:
+
+- the shell types its federated imports from it
+  ([`remotes.d.ts`](../apps/shell/src/remotes.d.ts)), so importing a module no remote
+  exposes fails;
+- each remote declares its `exposes` in `src/exposes.ts` with `ExposedPaths`, so a
+  missing or extra module fails, and checks its components with `Implements`, so a
+  component that starts to require a prop the shell does not pass fails.
+
+Module Federation's generated types (`dts`) are off: they need every remote built and
+served before the shell can typecheck, and describe only the build at hand, not what
+an older deployed version accepts. A change to the explicit contract shows up in review.
 
 ## Event contract
 
@@ -92,8 +107,8 @@ two moments that matter (see [ADR 0006](adr/0006-runtime-event-schemas.md)):
     must still validate, as must one with fields from a future release;
   - the schemas, as JSON Schema, are compared with the released contract in
     [`contract-baseline.json`](../libs/shared/contracts/contract-baseline.json). A new
-    required field, a required field that becomes optional, or a changed type or
-    limit fails. Adding an event or an optional field is allowed, and refreshing the
+    required field, a required field that becomes optional, a removed field, or any
+    change to what a value accepts (type, limits, enum, pattern, unknown fields) fails. Adding an event or an optional field is allowed, and refreshing the
     baseline (`UPDATE_CONTRACT_BASELINE=1 pnpm nx test contracts`) makes the change
     visible in review.
 

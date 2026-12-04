@@ -1,11 +1,13 @@
 /// <reference types='vitest' />
 import { appBuildDefine } from '@coffee/rspack-config/build-info';
+import { deploysToZephyr } from '@coffee/rspack-config/deploy';
 import { SHARED_SINGLETONS } from '@coffee/rspack-config/shared';
 import { federation } from '@module-federation/vite';
 import tailwind from '@tailwindcss/postcss';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type PluginOption } from 'vite';
 import { withZephyr } from 'vite-plugin-zephyr';
+import { exposes } from './src/exposes';
 
 const PORT = 8103;
 
@@ -18,17 +20,17 @@ const mfConfig = {
   name: 'reviews',
   filename: 'remoteEntry.js',
   manifest: true,
-  exposes: { './ProductReviews': './src/app/ProductReviews.tsx' },
+  exposes,
   shared: SHARED_SINGLETONS,
+  // Typed through RemoteModuleMap in @coffee/contracts, like the Rspack remotes.
   dts: false,
 };
 
 export default defineConfig(({ command, mode }) => {
   const isTest = mode === 'test';
-  // Same switch as the Rspack apps: production builds upload to Zephyr unless
-  // ZE_DISABLED=true (pull-request checks only verify the build).
-  const deployToZephyr =
-    command === 'build' && process.env['ZE_DISABLED'] !== 'true';
+  // Same switch as the Rspack apps: a build uploads to Zephyr only with
+  // ZE_DEPLOY=true, which CI's deploy jobs set.
+  const deployToZephyr = command === 'build' && deploysToZephyr();
 
   const federationPlugins: PluginOption[] = isTest
     ? []

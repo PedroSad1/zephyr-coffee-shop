@@ -5,6 +5,7 @@ import { rspack } from '@rspack/core';
 import { ReactRefreshRspackPlugin } from '@rspack/plugin-react-refresh';
 import * as path from 'node:path';
 import { withZephyr } from 'zephyr-rspack-plugin';
+import { deploysToZephyr } from './deploy';
 import { appBuildDefine } from './build-info';
 import { SHARED_SINGLETONS } from './shared';
 
@@ -158,8 +159,8 @@ export function createAppConfig({
           // page. 'loaded-first' defers each remote to its first import, where the shell's
           // error boundaries can contain the failure.
           shareStrategy: 'loaded-first',
-          // Remote types are declared by hand in the shell (src/remotes.d.ts); the
-          // generated-types workflow would need every remote served before typecheck.
+          // Both sides are typed from one contract instead (RemoteModuleMap in
+          // @coffee/contracts); generated types would need every remote served first.
           dts: false,
           // The federation runtime initialises before the entry runs, so React and the
           // other shared modules can be imported at the top of main.tsx. Without it,
@@ -170,10 +171,9 @@ export function createAppConfig({
       ].filter(Boolean),
     };
 
-    // Production builds are uploaded to Zephyr Cloud, which versions the app and
-    // rewrites remote references to the deployed versions. Dev servers never upload,
-    // and ZE_DISABLED=true opts out (pull-request CI only verifies the build).
-    const deployToZephyr = !isDev && process.env['ZE_DISABLED'] !== 'true';
-    return deployToZephyr ? withZephyr()(options) : options;
+    // A deploying build is uploaded to Zephyr Cloud, which versions the app and
+    // rewrites remote references to the deployed versions. Opt-in (ZE_DEPLOY=true, set
+    // by CI's deploy jobs); dev servers never upload.
+    return !isDev && deploysToZephyr() ? withZephyr()(options) : options;
   });
 }

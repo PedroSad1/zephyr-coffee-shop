@@ -47,10 +47,8 @@ jobs:
 
       - run: pnpm exec prettier --check .
 
-      # Zephyr upload is skipped here: pull requests only verify the build.
+      # No upload: builds deploy only with ZE_DEPLOY=true (the deploy jobs below).
       - run: pnpm nx affected -t lint typecheck test build --output-style=static
-        env:
-          ZE_DISABLED: 'true'
 
   e2e:
     name: End-to-end (Playwright)
@@ -70,8 +68,6 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
 
       - run: pnpm nx e2e shell-e2e --output-style=static
-        env:
-          ZE_DISABLED: 'true'
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -96,6 +92,8 @@ jobs:
       shell-url: ${{ steps.shell.outputs.url }}
     env:
       ZE_CI_TOKEN: ${{ secrets.ZEPHYR_CI_TOKEN }}
+      # Builds upload only when asked; this job is the one that deploys main.
+      ZE_DEPLOY: 'true'
       ZE_FAIL_BUILD: 'true'
     steps:
       - uses: actions/checkout@v5

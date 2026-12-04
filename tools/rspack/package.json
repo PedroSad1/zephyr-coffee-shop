@@ -7,6 +7,7 @@
     ".": "./create-app-config.ts",
     "./client": "./client.d.ts",
     "./build-info": "./build-info.ts",
+    "./deploy": "./deploy.ts",
     "./shared": "./shared.ts"
   },
   "peerDependencies": {

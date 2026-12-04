@@ -1,21 +1,34 @@
-// Types for federated modules. Every exposed module's default export is a React component.
-declare module 'catalog/*' {
-  import type { ComponentType } from 'react';
-  const Component: ComponentType;
-  export default Component;
+// Types for the federated modules, from the contract both sides are checked against
+// (`RemoteModuleMap` in @coffee/contracts). Only these modules can be imported: a
+// module a remote does not expose fails the shell's typecheck.
+
+declare module 'catalog/CatalogPage' {
+  import type { RemoteModuleMap } from '@coffee/contracts';
+  const Module: RemoteModuleMap['catalog']['CatalogPage'];
+  export default Module;
 }
-declare module 'reviews/*' {
-  import type { ComponentType } from 'react';
-  const Component: ComponentType;
-  export default Component;
+declare module 'catalog/ProductPage' {
+  import type { RemoteModuleMap } from '@coffee/contracts';
+  const Module: RemoteModuleMap['catalog']['ProductPage'];
+  export default Module;
 }
-declare module 'cart/*' {
-  import type { ComponentType } from 'react';
-  const Component: ComponentType;
-  export default Component;
+declare module 'cart/CartPage' {
+  import type { RemoteModuleMap } from '@coffee/contracts';
+  const Module: RemoteModuleMap['cart']['CartPage'];
+  export default Module;
 }
-declare module 'checkout/*' {
-  import type { ComponentType } from 'react';
-  const Component: ComponentType;
-  export default Component;
+declare module 'cart/CartRuntime' {
+  import type { RemoteModuleMap } from '@coffee/contracts';
+  const Module: RemoteModuleMap['cart']['CartRuntime'];
+  export default Module;
+}
+declare module 'checkout/CheckoutPage' {
+  import type { RemoteModuleMap } from '@coffee/contracts';
+  const Module: RemoteModuleMap['checkout']['CheckoutPage'];
+  export default Module;
+}
+declare module 'reviews/ProductReviews' {
+  import type { RemoteModuleMap } from '@coffee/contracts';
+  const Module: RemoteModuleMap['reviews']['ProductReviews'];
+  export default Module;
 }
