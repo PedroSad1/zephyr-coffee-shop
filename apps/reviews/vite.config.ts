@@ -38,7 +38,12 @@ export default defineConfig(({ command, mode }) => {
   const federationPlugins: PluginOption[] = isTest
     ? []
     : deployToZephyr
-      ? [withZephyr({ mfConfig, hooks: recordDeployment(import.meta.dirname, mfConfig.name) })]
+      ? [
+          withZephyr({
+            mfConfig,
+            hooks: recordDeployment(import.meta.dirname, mfConfig.name),
+          }),
+        ]
       : [federation(mfConfig)];
 
   return {

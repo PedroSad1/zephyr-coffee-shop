@@ -15,11 +15,7 @@ export type {
   ShopEventMap,
   ShopEventName,
 } from './lib/types';
-export type {
-  ExposedPaths,
-  RemoteModuleMap,
-  RemoteName,
-} from './lib/remotes';
+export type { ExposedPaths, RemoteModuleMap, RemoteName } from './lib/remotes';
 export { CART_QUANTITY_MAX, CART_QUANTITY_MIN } from './lib/types';
 export { emit, subscribe } from './lib/events';
 export { announceVersion, currentAppVersion } from './lib/versions';

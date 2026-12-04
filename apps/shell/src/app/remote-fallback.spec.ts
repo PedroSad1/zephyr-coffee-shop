@@ -104,7 +104,10 @@ describe('createRemoteFallbackPlugin', () => {
         id: 'reviews/ProductReviews',
         expose: './ProductReviews',
         remote: {
-          ...remoteInfo('reviews', 'https://reviews-new.example/remoteEntry.js'),
+          ...remoteInfo(
+            'reviews',
+            'https://reviews-new.example/remoteEntry.js',
+          ),
           type: 'module',
         },
       }),

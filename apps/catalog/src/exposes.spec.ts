@@ -7,7 +7,10 @@ import { exposes } from './exposes';
  * What each exposed module must export by default, typed against the shell's
  * contract: a component that starts to require a prop fails this app's typecheck.
  */
-const components = { CatalogPage, ProductPage } satisfies RemoteModuleMap['catalog'];
+const components = {
+  CatalogPage,
+  ProductPage,
+} satisfies RemoteModuleMap['catalog'];
 
 describe('exposes', () => {
   // The paths are plain strings to the bundler, so only loading them proves that each

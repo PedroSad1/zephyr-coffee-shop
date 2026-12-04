@@ -27,7 +27,10 @@ test('a cart change in one tab shows in another open tab', async ({
 
   // Emptying it in the second tab empties the first one too.
   await second.getByRole('link', { name: 'Cart 1 items' }).click();
-  await second.getByRole('button', { name: /remove/i }).first().click();
+  await second
+    .getByRole('button', { name: /remove/i })
+    .first()
+    .click();
   await expect(
     first.getByRole('link', { name: 'Cart', exact: true }),
   ).toBeVisible();
