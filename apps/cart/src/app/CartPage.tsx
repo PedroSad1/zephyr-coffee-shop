@@ -89,7 +89,7 @@ export default function CartPage({ store = getCartStore() }: CartPageProps) {
       </Card>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <p className="text-lg">
-          Total:{' '}
+          Subtotal (delivery at checkout):{' '}
           <strong data-testid="cart-total">{formatPrice(totalCents)}</strong>
         </p>
         {/* Placing the order is the checkout micro-frontend's job. */}
