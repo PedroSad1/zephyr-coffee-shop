@@ -151,11 +151,12 @@ so it has to work with the shell production serves today, not only with the shel
 its own PR. The preview's own tests cannot show that: the preview shell is built from
 the PR.
 
-1. The remote builds' output is saved to `remotes-build.log`.
+1. Each deploying build records its version URL in `apps/<app>/zephyr-deployment.json`
+   (Zephyr's `onDeployComplete` hook, [`deploy.ts`](../tools/rspack/deploy.ts)).
    [`tools/scripts/remote-overrides.mjs`](../tools/scripts/remote-overrides.mjs) reads
-   the URL of each deployed remote from it, and the origin production loads that remote
-   from in the production `zephyr-manifest.json`. It prints `{ productionOrigin:
-prOrigin }`.
+   the URL of each deployed remote from those files, and the origin production loads
+   that remote from in the production `zephyr-manifest.json`. It prints
+   `{ productionOrigin: prOrigin }`.
 2. `contract.spec.ts` runs against the production URL with `E2E_REMOTE_OVERRIDES` set
    to that map. The fixture in
    [`remote-overrides.ts`](../apps/shell-e2e/src/remote-overrides.ts) answers every

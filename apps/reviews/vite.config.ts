@@ -1,6 +1,9 @@
 /// <reference types='vitest' />
 import { appBuildDefine } from '@coffee/rspack-config/build-info';
-import { deploysToZephyr } from '@coffee/rspack-config/deploy';
+import {
+  deploysToZephyr,
+  recordDeployment,
+} from '@coffee/rspack-config/deploy';
 import { SHARED_SINGLETONS } from '@coffee/rspack-config/shared';
 import { federation } from '@module-federation/vite';
 import tailwind from '@tailwindcss/postcss';
@@ -35,7 +38,7 @@ export default defineConfig(({ command, mode }) => {
   const federationPlugins: PluginOption[] = isTest
     ? []
     : deployToZephyr
-      ? [withZephyr({ mfConfig })]
+      ? [withZephyr({ mfConfig, hooks: recordDeployment(import.meta.dirname, mfConfig.name) })]
       : [federation(mfConfig)];
 
   return {

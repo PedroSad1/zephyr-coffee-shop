@@ -61,7 +61,7 @@ jobs:
 
       - name: Deploy the remotes this PR changed
         if: github.event.action != 'closed'
-        run: pnpm nx affected -t build --exclude=shell --output-style=static | tee remotes-build.log
+        run: pnpm nx affected -t build --exclude=shell --output-style=static
 
       # The preview shell loads this PR's build of every remote it changed, and the
       # `main` build of the others. Only this job's checkout is edited.
@@ -78,9 +78,10 @@ jobs:
         if: github.event.action != 'closed'
         run: |
           export REMOTE_FALLBACKS=$(node tools/scripts/remote-fallbacks.mjs "$PRODUCTION_MANIFEST")
-          pnpm nx build shell --output-style=static | tee shell-build.log
-          url=$(grep -oE 'https://[a-z0-9-]+-shell-[a-z0-9-]+-ze\.zephyrcloud\.app' shell-build.log | tail -n 1)
-          if [ -z "$url" ]; then echo "::error::No shell version URL in the build output"; exit 1; fi
+          pnpm nx build shell --output-style=static
+          # Written by the build once Zephyr has deployed it (tools/rspack/deploy.ts).
+          url=$(node -p "require('./apps/shell/zephyr-deployment.json').url")
+          case "$url" in https://*) ;; *) echo "::error::No deployed shell URL"; exit 1;; esac
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Preview: <$url>" >> "$GITHUB_STEP_SUMMARY"
 
@@ -114,7 +115,7 @@ jobs:
       - name: "Contract test: production shell with this PR's remotes"
         if: github.event.action != 'closed'
         run: |
-          overrides=$(node tools/scripts/remote-overrides.mjs "$PRODUCTION_MANIFEST" remotes-build.log)
+          overrides=$(node tools/scripts/remote-overrides.mjs "$PRODUCTION_MANIFEST" apps)
           echo "Swapping remotes: $overrides"
           if [ "$overrides" = "{}" ]; then
             echo "This PR changed no remote production serves; nothing to check."
